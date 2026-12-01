@@ -126,6 +126,64 @@ editor. Events are also written to the Apps Script **Executions** log.
    > ECDH/JWT library loaded into the Apps Script project. Until then, push
    > events are recorded as `queued` in `NotifyLog`.
 
+## Attendance verification
+
+Every guest who RSVPs **attending** receives a single-use entry pass in
+their confirmation email: a scannable QR code and a plaintext code
+(`WED-XXXX-XXXX-XXXX`). On the event day, staff verify entry at the door.
+
+### How it works
+
+1. **Code generation** — immediately after an RSVP, the script generates a
+   cryptographically random 12-character code (`Utilities.getRandomBytes`,
+   ~59 bits of entropy) from an unambiguous alphabet (no `0/O/1/I/L`). Only
+   the **SHA-256 hash** is stored in the RSVPs sheet; the plaintext code is
+   sent only to the guest and never persisted.
+2. **Email delivery** — the guest's confirmation email includes a QR image
+   (encoding the verification link), the plaintext code, entry instructions,
+   and a "Verify online" link. Guests who decline receive no code.
+3. **On-site verification** — staff open [`verify.html`](verify.html), enter
+   the host access code, then either scan the guest's QR with the device
+   camera (uses the browser's `BarcodeDetector` API) or type the code
+   manually.
+4. **Validation** — the `action:"verify"` endpoint hashes the input and
+   looks it up in the RSVPs sheet (single `getValues()` call, well under 2s).
+   Outcome is one of:
+   - `valid` — first use; the row's `Used` flag is set and `Used At`
+     timestamped. Entry granted.
+   - `duplicate` — code already used; guest name and last entry time shown.
+   - `invalid` — code not in the registration database.
+   - `expired` — current date is past `EVENT_DATE + 2 days`.
+5. **Audit log** — every attempt (valid/duplicate/invalid/expired) is
+   appended to an `Entries` tab with timestamp, masked code, name, email,
+   status, and staff identifier.
+
+### Staff verification page
+
+[`verify.html`](verify.html) is self-contained:
+- Host-access-code gate (uses the same `HOST_CODE`).
+- Camera QR scanner with on-screen viewfinder + manual entry fallback.
+- Colour-coded result panels: green (admitted), amber (already checked in),
+  red (invalid / expired).
+- Live counters for admitted / duplicate / invalid attempts.
+
+### Configuration
+
+In `apps-script/Code.gs` → `RSVP NOTIFICATIONS`:
+
+- `EVENT_DATE` — ISO date (`YYYY-MM-DD`). Codes expire 2 days after this.
+  Leave empty to disable expiry.
+- `VERIFY_URL` — URL of the staff verification page (used in the QR and
+  email link).
+
+### Redeploy
+
+After updating `Code.gs`, **Deploy → Manage deployments → Edit → New
+version** so the new `verify` action and sheet columns take effect. The
+existing RSVPs sheet automatically gets the new columns; existing rows
+without codes are simply treated as `invalid` if someone tries to verify
+them (they were created before this feature).
+
 ## Connect Google Drive
 
 1. Create a folder in Google Drive for the event photos and copy its URL.
