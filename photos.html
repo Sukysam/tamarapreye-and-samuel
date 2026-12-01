@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#4A0E1F" />
+<title>Shared Album — TamaraPreye &amp; Samuel</title>
+<meta name="description" content="Private shared album for the wedding of TamaraPreye Adams and Samuel Nimfas. Hosts and invited guests can upload and view photos." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Marcellus&family=Pinyon+Script&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="photos.css" />
+</head>
+<body>
+
+<a class="skip" href="#appView">Skip to album</a>
+
+<header class="topbar">
+  <a class="brand" href="index.html" aria-label="Back to the invitation">T &amp; S</a>
+  <div class="session">
+    <span class="role-badge" id="roleBadge" hidden>Guest</span>
+    <button class="btn ghost sm" id="switchRole" hidden>Switch access</button>
+  </div>
+</header>
+
+<main>
+  <div class="page-head">
+    <p class="eyebrow">Our Shared Album</p>
+    <h1>Photos of the Day</h1>
+    <p>Upload your favourite moments and browse everything our guests have captured.</p>
+  </div>
+
+  <!-- Storage notice (populated by JS) -->
+  <div class="notice" id="storageNotice" hidden></div>
+
+  <!-- ---------------- Access gate ---------------- -->
+  <section class="gate-card" id="gateCard" aria-labelledby="gateTitle">
+    <h2 id="gateTitle">Enter the Album</h2>
+    <p class="hint">Use the access code from your invitation. Hosts and guests see different controls.</p>
+    <form id="gateForm" novalidate>
+      <div class="field">
+        <label for="codeInput">Access Code</label>
+        <input id="codeInput" name="code" type="password" autocomplete="off" required aria-describedby="codeErr" />
+        <p class="err" id="codeErr" role="alert"></p>
+      </div>
+      <div class="field">
+        <label for="nameInput">Your Name <span style="text-transform:none;letter-spacing:0">(shown on your uploads)</span></label>
+        <input id="nameInput" name="displayName" type="text" autocomplete="name" placeholder="e.g. Ada &amp; family" />
+      </div>
+      <button class="btn" type="submit" style="width:100%">Continue</button>
+    </form>
+  </section>
+
+  <!-- ---------------- Album ---------------- -->
+  <section id="appView" hidden>
+    <!-- Upload -->
+    <div class="dropzone" id="dropzone">
+      <h3>Add your photos</h3>
+      <p>Drag &amp; drop images here, or choose files. JPG, PNG, WEBP, GIF or HEIC.</p>
+      <button class="btn" type="button" id="pickBtn">Choose Photos</button>
+      <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" multiple hidden />
+    </div>
+    <ul class="uploads" id="uploads" aria-live="polite" aria-relevant="additions text"></ul>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <div class="group">
+        <div class="ctl">
+          <span>Search</span>
+          <input type="search" id="searchInput" placeholder="Title or name" aria-label="Search photos" />
+        </div>
+        <div class="ctl">
+          <span>Sort</span>
+          <select id="sortSelect" aria-label="Sort photos">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="title">Title (A–Z)</option>
+            <option value="uploader">Uploader (A–Z)</option>
+            <option value="likes">Most liked</option>
+          </select>
+        </div>
+        <div class="ctl">
+          <span>Uploader</span>
+          <select id="uploaderSelect" aria-label="Filter by uploader"><option value="all">Everyone</option></select>
+        </div>
+        <div class="ctl" id="statusWrap" hidden>
+          <span>Status</span>
+          <select id="statusSelect" aria-label="Filter by status">
+            <option value="all">All</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+          </select>
+        </div>
+      </div>
+      <div class="group">
+        <button class="btn ghost sm" type="button" id="myUploadsBtn" aria-pressed="false">My Uploads</button>
+        <button class="btn ghost sm" type="button" id="approveAll" hidden>Approve All Pending</button>
+      </div>
+    </div>
+
+    <p class="result-count" id="resultCount"></p>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty">No photos yet — be the first to share one.</p>
+
+    <!-- Host configuration -->
+    <section class="host-panel" id="hostPanel" hidden aria-labelledby="hostTitle">
+      <h2 id="hostTitle">Host Settings</h2>
+      <p class="sub">Connect the Google Drive backend and manage album rules.</p>
+      <div class="host-grid">
+        <div>
+          <div class="field">
+            <label for="endpointInput">Google Drive Web App URL (upload endpoint)</label>
+            <input id="endpointInput" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" />
+            <div class="state-row"><span class="dot off" id="endpointDot"></span><span id="endpointState">Not connected — running in local demo mode</span></div>
+          </div>
+          <div class="field">
+            <label for="folderInput">Google Drive Folder URL (optional)</label>
+            <input id="folderInput" type="url" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off" />
+          </div>
+          <div class="group" style="display:flex;gap:.6rem;flex-wrap:wrap">
+            <button class="btn sm" type="button" id="saveEndpoint">Save &amp; Connect</button>
+            <button class="btn ghost sm" type="button" id="testEndpoint">Test Connection</button>
+            <a class="btn ghost sm" id="driveFolderLink" href="#" target="_blank" rel="noopener" hidden>Open Drive Folder</a>
+          </div>
+        </div>
+        <div>
+          <div class="field">
+            <label for="maxSizeInput">Max file size (MB)</label>
+            <input id="maxSizeInput" type="number" min="1" max="100" step="1" />
+          </div>
+          <div class="field check">
+            <input id="requireApproval" type="checkbox" />
+            <label for="requireApproval" style="margin:0;text-transform:none;letter-spacing:0;font-family:inherit;font-size:.95rem;color:var(--cream)">Require host approval before photos are public</label>
+          </div>
+          <button class="btn ghost sm" type="button" id="saveSettings">Save Album Rules</button>
+        </div>
+      </div>
+      <p class="sub" style="margin:1rem 0 0">
+        Server-side setup: deploy the included <code class="inline">apps-script/Code.gs</code> in your Drive, paste its Web App URL above.
+        Roles and moderation are enforced by that endpoint, not by this page.
+      </p>
+    </section>
+  </section>
+</main>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer" hidden>
+  <button class="lb-close" id="lbClose" aria-label="Close viewer">&times;</button>
+  <button class="lb-nav lb-prev" id="lbPrev" aria-label="Previous photo">&#8249;</button>
+  <button class="lb-nav lb-next" id="lbNext" aria-label="Next photo">&#8250;</button>
+  <figure>
+    <img id="lbImage" alt="" />
+    <figcaption id="lbCaption"></figcaption>
+  </figure>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<!-- Optional, git-ignored local overrides (real endpoint + access codes). -->
+<script src="config.local.js"></script>
+<script src="photos.js"></script>
+</body>
+</html>

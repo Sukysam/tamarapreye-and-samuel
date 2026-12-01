@@ -1,0 +1,13 @@
+# Local overrides — real endpoint + access codes, never commit these
+config.local.js
+
+# Trae preview bundles
+.trae-html-share-packages/
+
+# Oversized print master (keep the 300-dpi PNG and PDF instead)
+invitation-5x7-600dpi.png
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log

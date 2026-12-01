@@ -1,0 +1,273 @@
+/* ============================================================
+   Wedding Invitation — single-invitation interactions
+   Edit the CONFIG block below to personalise the invitation.
+   ============================================================ */
+(function () {
+  "use strict";
+
+  /* ---------------- CONFIG ---------------- */
+  var CONFIG = {
+    // ISO local date/time of the ceremony
+    weddingDate: "2026-12-05T17:00:00",
+    // Duration of the calendar entry, in milliseconds (6 hours)
+    duration: 6 * 60 * 60 * 1000,
+    // Event title for the .ics file
+    calendarTitle: "TamaraPreye & Samuel's Wedding",
+    // Free-text venue used for the map deep-link and the .ics
+    venue: "Glasshouse, Vibes by Ann",
+    // Ambient music file (optional — the page works without it)
+    music: "assets/music.mp3"
+  };
+
+  var WEDDING_DATE = new Date(CONFIG.weddingDate);
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---------------- DOM refs ---------------- */
+  var $ = function (id) { return document.getElementById(id); };
+  var gate = $("gate");
+  var envelope = $("envelope");
+  var openBtn = $("openBtn");
+  var musicBtn = $("music");
+  var directions = $("directions");
+  var form = $("rsvpForm");
+  var success = $("success");
+  var successMsg = $("successMsg");
+  var guestsField = $("guestsField");
+  var lightbox = $("lightbox");
+  var lbArt = $("lbArt");
+  var lbCaption = $("lbCaption");
+  var lbClose = $("lbClose");
+
+  /* ---------------- Directions deep-link ---------------- */
+  if (directions) {
+    directions.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(CONFIG.venue);
+  }
+
+  /* ---------------- Countdown ---------------- */
+  var cd = {
+    days: document.querySelector('[data-cd="days"]'),
+    hours: document.querySelector('[data-cd="hours"]'),
+    mins: document.querySelector('[data-cd="mins"]'),
+    secs: document.querySelector('[data-cd="secs"]')
+  };
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function renderCountdown() {
+    if (!cd.days) return;
+    var diff = WEDDING_DATE - new Date();
+    if (diff < 0) diff = 0;
+    var s = Math.floor(diff / 1000);
+    cd.days.textContent  = pad(Math.floor(s / 86400));
+    cd.hours.textContent = pad(Math.floor(s % 86400 / 3600));
+    cd.mins.textContent  = pad(Math.floor(s % 3600 / 60));
+    cd.secs.textContent  = pad(s % 60);
+  }
+  renderCountdown();
+  setInterval(renderCountdown, 1000);
+
+  /* ---------------- Envelope reveal ---------------- */
+  if (openBtn) {
+    openBtn.addEventListener("click", function () {
+      envelope.classList.add("open");
+      openBtn.disabled = true;
+      setTimeout(function () {
+        gate.classList.add("closed");
+        gate.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("locked");
+        startMusic();
+      }, reduceMotion ? 0 : 900);
+    });
+  }
+
+  /* ---------------- Ambient music ---------------- */
+  var audio = null;
+  function setMusicUI(playing) {
+    musicBtn.classList.toggle("paused", !playing);
+    musicBtn.setAttribute("aria-pressed", String(playing));
+    musicBtn.setAttribute("aria-label", playing ? "Pause ambient music" : "Play ambient music");
+  }
+  function ensureAudio() {
+    if (!audio) {
+      audio = new Audio(CONFIG.music);
+      audio.loop = true;
+      audio.preload = "none";
+    }
+    return audio;
+  }
+  function playMusic() {
+    if (reduceMotion) return;
+    ensureAudio().play().then(function () { setMusicUI(true); }).catch(function () { setMusicUI(false); });
+  }
+  function startMusic() { playMusic(); }
+  if (musicBtn) {
+    musicBtn.addEventListener("click", function () {
+      if (!audio || audio.paused) { playMusic(); }
+      else { audio.pause(); setMusicUI(false); }
+    });
+  }
+
+  /* ---------------- Scroll reveal ---------------- */
+  var reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+      });
+    }, { threshold: 0.15 });
+    reveals.forEach(function (el) { io.observe(el); });
+  } else {
+    reveals.forEach(function (el) { el.classList.add("in"); });
+  }
+
+  /* ---------------- Gallery lightbox ---------------- */
+  var lastFocus = null;
+  function openBox(shot) {
+    var art = shot.querySelector(".ph");
+    lastFocus = shot;
+    lbCaption.textContent = shot.dataset.caption || "";
+    lbArt.className = "ph " + (art ? art.className.replace("ph ", "") : "");
+    lightbox.hidden = false;
+    lbClose.focus();
+  }
+  function closeBox() {
+    lightbox.hidden = true;
+    if (lastFocus) lastFocus.focus();
+  }
+  document.querySelectorAll(".shot").forEach(function (shot) {
+    shot.addEventListener("click", function () { openBox(shot); });
+  });
+  if (lbClose) lbClose.addEventListener("click", closeBox);
+  if (lightbox) {
+    lightbox.addEventListener("click", function (e) { if (e.target === lightbox) closeBox(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !lightbox.hidden) closeBox();
+    });
+  }
+
+  /* ---------------- RSVP form ---------------- */
+  var nameInput = $("name");
+  var emailInput = $("email");
+  var noteInput = $("note");
+  var guestsSelect = $("guests");
+
+  function setErr(id, msg) {
+    var el = $(id);
+    if (el) el.textContent = msg || "";
+    return !msg;
+  }
+  function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+
+  form.addEventListener("change", function (e) {
+    if (e.target.name === "attending") {
+      guestsField.style.display = e.target.value === "no" ? "none" : "block";
+    }
+  });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = nameInput.value.trim();
+    var email = emailInput.value.trim();
+    var attending = form.querySelector('input[name="attending"]:checked');
+    var ok = true;
+
+    ok = setErr("nameErr", name.length < 2 ? "Please enter your full name." : "") && ok;
+    ok = setErr("emailErr", validEmail(email) ? "" : "Please enter a valid email address.") && ok;
+    ok = setErr("attendErr", attending ? "" : "Please let us know if you can attend.") && ok;
+    ok = setErr("formErr", "") && ok;
+
+    if (!ok) {
+      var firstErr = form.querySelector(".err:not(:empty)");
+      if (firstErr) firstErr.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
+    var entry = {
+      name: name,
+      email: email,
+      attending: attending.value,
+      guests: attending.value === "yes" ? guestsSelect.value : "0",
+      note: noteInput.value.trim(),
+      ts: new Date().toISOString()
+    };
+    try {
+      var all = JSON.parse(localStorage.getItem("wedding-rsvp") || "[]");
+      all.push(entry);
+      localStorage.setItem("wedding-rsvp", JSON.stringify(all));
+    } catch (_) { /* storage may be unavailable (private mode) */ }
+
+    form.style.display = "none";
+    successMsg.textContent = attending.value === "yes"
+      ? "Wonderful — we can't wait to see you, " + name.split(" ")[0] + "."
+      : "Thank you for letting us know, " + name.split(" ")[0] + ". You'll be missed.";
+    success.classList.add("show");
+  });
+
+  /* ---------------- Add to calendar (.ics) ---------------- */
+  var addCal = $("addCal");
+  if (addCal) {
+    addCal.addEventListener("click", function () {
+      function stamp(d) { return d.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z"; }
+      var start = WEDDING_DATE;
+      var end = new Date(start.getTime() + CONFIG.duration);
+      var ics = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//WeddingIV//EN", "BEGIN:VEVENT",
+        "UID:" + Date.now() + "@wedding",
+        "DTSTAMP:" + stamp(new Date()),
+        "DTSTART:" + stamp(start),
+        "DTEND:" + stamp(end),
+        "SUMMARY:" + CONFIG.calendarTitle,
+        "LOCATION:" + CONFIG.venue.replace(/,/g, "\\,"),
+        "DESCRIPTION:Wedding celebration at 5 PM. Formal attire in pink and burgundy.",
+        "END:VEVENT", "END:VCALENDAR"
+      ].join("\r\n");
+      var a = document.createElement("a");
+      a.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics);
+      a.download = "tamarapreye-samuel-wedding.ics";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+  }
+
+  /* ---------------- Falling petals ---------------- */
+  var canvas = $("petals");
+  if (canvas && !reduceMotion) {
+    var ctx = canvas.getContext("2d");
+    var petals = [];
+    var colors = ["rgba(231,166,184,", "rgba(200,107,138,", "rgba(107,21,48,"];
+    function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    resize();
+    window.addEventListener("resize", resize);
+    var count = window.innerWidth < 600 ? 14 : 26;
+    for (var i = 0; i < count; i++) {
+      petals.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: 3 + Math.random() * 5,
+        sp: 0.25 + Math.random() * 0.6,
+        sway: Math.random() * Math.PI * 2,
+        swaySp: 0.005 + Math.random() * 0.012,
+        rot: Math.random() * Math.PI,
+        rotSp: (0.005 + Math.random() * 0.02) * (Math.random() < 0.5 ? -1 : 1),
+        c: colors[i % colors.length],
+        a: 0.12 + Math.random() * 0.28
+      });
+    }
+    (function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      petals.forEach(function (p) {
+        p.sway += p.swaySp; p.rot += p.rotSp; p.y += p.sp;
+        if (p.y > canvas.height + 20) { p.y = -20; p.x = Math.random() * canvas.width; }
+        var x = p.x + Math.sin(p.sway) * 22;
+        ctx.save();
+        ctx.translate(x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.c + p.a + ")";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.r, p.r * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      requestAnimationFrame(draw);
+    })();
+  }
+})();
