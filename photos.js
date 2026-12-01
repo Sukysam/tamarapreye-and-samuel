@@ -78,6 +78,7 @@
   var el = {
     roleBadge: $("roleBadge"), switchRole: $("switchRole"),
     gateCard: $("gateCard"), gateForm: $("gateForm"), codeInput: $("codeInput"),
+    codeToggle: $("codeToggle"), eyeOpen: document.querySelector(".eye-open"), eyeClosed: document.querySelector(".eye-closed"),
     codeErr: $("codeErr"), nameInput: $("nameInput"),
     appView: $("appView"), storageNotice: $("storageNotice"),
     dropzone: $("dropzone"), pickBtn: $("pickBtn"), fileInput: $("fileInput"),
@@ -756,6 +757,15 @@
   /* ============================================================
      Gate + init
      ============================================================ */
+  el.codeToggle.addEventListener("click", function () {
+    var visible = el.codeInput.type === "password";
+    el.codeInput.type = visible ? "text" : "password";
+    el.codeToggle.setAttribute("aria-label", visible ? "Hide access code" : "Show access code");
+    el.codeToggle.setAttribute("aria-pressed", String(visible));
+    el.eyeOpen.hidden = visible;
+    el.eyeClosed.hidden = !visible;
+  });
+
   el.gateForm.addEventListener("submit", function (e) {
     e.preventDefault();
     var code = el.codeInput.value.trim();

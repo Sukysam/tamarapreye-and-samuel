@@ -100,6 +100,17 @@ input[type=text],input[type=url],input[type=password],input[type=number],input[t
   background:rgba(49,10,20,.62);border:1px solid var(--line);
   transition:border-color .3s var(--ease),box-shadow .3s var(--ease);
 }
+.code-input-wrap{position:relative}
+.code-input-wrap input{padding-right:3.5rem}
+.code-toggle{
+  position:absolute;top:50%;right:.45rem;display:grid;place-items:center;
+  width:44px;height:44px;padding:0;transform:translateY(-50%);
+  color:var(--pink-soft);background:transparent;border:0;border-radius:7px;
+  transition:color .18s var(--ease),background-color .18s var(--ease),scale .18s var(--ease);
+}
+.code-toggle:hover{color:var(--ivory);background:rgba(200,107,138,.18)}
+.code-toggle:active{scale:.92}
+.code-toggle svg{width:1.35rem;height:1.35rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--pink) 50%),linear-gradient(135deg,var(--pink) 50%,transparent 50%);background-position:calc(100% - 18px) 55%,calc(100% - 13px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:2.4rem}
 input:focus,select:focus,textarea:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(200,107,138,.22);outline:none}
 .err{margin:.4rem 0 0;color:var(--err);font-size:.85rem;min-height:1.1em}
