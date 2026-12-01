@@ -79,6 +79,12 @@ var CONFIG = {
   WEDDING_COUPLE: "TamaraPreye & Samuel",
   WEDDING_DATE_TEXT: "Saturday, 5 December 2026, 5:00 PM",
   WEDDING_VENUE: "Glasshouse, Vibes by Ann",
+  // ISO date used to expire verification codes (event date + 1 day).
+  // Codes generated before this date remain valid; after event+1 they
+  // are rejected as expired. Leave empty to disable expiry.
+  EVENT_DATE: "2026-12-05",
+  // URL of the staff verification page (used in the guest email and QR).
+  VERIFY_URL: "https://sukysam.github.io/tamarapreye-and-samuel/verify.html",
   // Optional: VAPID public key to enable browser push notifications.
   // Leave empty to disable push. Push subscriptions are stored in the
   // RSVPs spreadsheet's "PushSubs" tab.
@@ -115,6 +121,7 @@ function doPost(e) {
       case "like":     return handleLike(body);
       case "rsvp":     return handleRsvp(body);
       case "pushsub":  return handlePushSubscription(body);
+      case "verify":   return handleVerify(body);
       default:         return json({ ok: false, error: "Unknown action: " + body.action });
     }
   } catch (err) {
@@ -346,7 +353,14 @@ function buildGuestEmail(rsvp) {
     : "You've let us know you won't be able to attend.";
   var noteLine = rsvp.note ? ("Your message: " + rsvp.note) : "";
 
-  var text = [
+  // Verification section — only for guests attending and when a code was issued.
+  var hasCode = rsvp.attending === "yes" && rsvp.code;
+  var verifyLink = hasCode ? (CONFIG.VERIFY_URL + "?code=" + encodeURIComponent(rsvp.code)) : "";
+  var qrUrl = hasCode
+    ? "https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=" + encodeURIComponent(verifyLink)
+    : "";
+
+  var textLines = [
     "Dear " + rsvp.name + ",",
     "",
     "Thank you for your RSVP to " + couple + "'s wedding.",
@@ -355,22 +369,53 @@ function buildGuestEmail(rsvp) {
     "Date: " + CONFIG.WEDDING_DATE_TEXT,
     "Venue: " + CONFIG.WEDDING_VENUE,
     guestsText,
-    noteLine,
-    "",
-    "With love,",
-    couple
-  ].filter(function (l) { return l !== null; }).join("\n");
+    noteLine
+  ];
+
+  if (hasCode) {
+    textLines.push("");
+    textLines.push("━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+    textLines.push("YOUR ENTRY PASS");
+    textLines.push("");
+    textLines.push("Verification code: " + rsvp.code);
+    textLines.push("");
+    textLines.push("Please bring this email to the venue. Show the QR code or the code");
+    textLines.push("above at the entrance, and our team will verify your entry.");
+    textLines.push("");
+    textLines.push("Verify online: " + verifyLink);
+    textLines.push("");
+    textLines.push("This code is unique to you and may only be used once.");
+  }
+
+  textLines.push("");
+  textLines.push("With love,");
+  textLines.push(couple);
+  var text = textLines.filter(function (l) { return l !== null && l !== ""; }).join("\n");
+
+  var verificationHtml = "";
+  if (hasCode) {
+    verificationHtml =
+      '<div style="margin:24px 0;padding:20px;border:2px dashed #b03060;border-radius:12px;text-align:center;background:#fff8fa">' +
+        '<p style="font-size:13px;letter-spacing:1px;color:#888;margin:0 0 8px">YOUR ENTRY PASS</p>' +
+        '<img src="' + qrUrl + '" alt="Entry QR code" width="220" height="220" style="display:block;margin:0 auto 12px;border:0" />' +
+        '<p style="font-family:monospace;font-size:22px;letter-spacing:3px;color:#b03060;margin:8px 0 4px">' + rsvp.code + '</p>' +
+        '<p style="font-size:13px;color:#666;margin:0 0 10px">Show this QR code or code at the entrance to verify your entry.</p>' +
+        '<a href="' + verifyLink + '" style="color:#b03060;text-decoration:underline;font-size:13px">Verify online →</a>' +
+        '<p style="font-size:11px;color:#999;margin:10px 0 0">This code is unique to you and may only be used once.</p>' +
+      '</div>';
+  }
 
   var html =
     '<div style="font-family:Georgia,serif;max-width:520px;margin:auto;padding:24px;color:#333">' +
-    '<p style="font-size:18px">Dear ' + rsvp.name + ',</p>' +
-    '<p>Thank you for your RSVP to <strong>' + couple + '</strong>\'s wedding.</p>' +
-    '<p>' + attendingText + '</p>' +
-    '<p><strong>Date:</strong> ' + CONFIG.WEDDING_DATE_TEXT + '<br>' +
-    '<strong>Venue:</strong> ' + CONFIG.WEDDING_VENUE + '<br>' +
-    '<strong>' + guestsText + '</strong></p>' +
-    (noteLine ? '<p style="font-style:italic">' + noteLine + '</p>' : '') +
-    '<p>With love,<br><strong>' + couple + '</strong></p>' +
+      '<p style="font-size:18px">Dear ' + rsvp.name + ',</p>' +
+      '<p>Thank you for your RSVP to <strong>' + couple + '</strong>\'s wedding.</p>' +
+      '<p>' + attendingText + '</p>' +
+      '<p><strong>Date:</strong> ' + CONFIG.WEDDING_DATE_TEXT + '<br>' +
+      '<strong>Venue:</strong> ' + CONFIG.WEDDING_VENUE + '<br>' +
+      '<strong>' + guestsText + '</strong></p>' +
+      (noteLine ? '<p style="font-style:italic">' + noteLine + '</p>' : '') +
+      verificationHtml +
+      '<p>With love,<br><strong>' + couple + '</strong></p>' +
     '</div>';
 
   return { text: text, html: html };
@@ -565,9 +610,16 @@ function handleRsvp(body) {
 
   var sheet = getRsvpSheet();
   // The timestamp is generated here rather than trusting the browser clock.
-  sheet.appendRow([new Date(), name, email, attending, guests, note]);
+  var codeCreated = new Date();
+  var verif = { code: "", hash: "" };
+  try {
+    verif = generateVerificationCode(sheet);
+  } catch (err) {
+    console.warn("[verify] code generation failed: " + err);
+  }
+  sheet.appendRow([new Date(), name, email, attending, guests, note, verif.hash, false, "", codeCreated]);
 
-  var rsvp = { name: name, email: email, attending: attending, guests: guests, note: note };
+  var rsvp = { name: name, email: email, attending: attending, guests: guests, note: note, code: verif.code };
 
   // Send notifications. Failures here must NOT roll back the RSVP row —
   // the response still reports ok:true for the submission itself and
@@ -603,9 +655,158 @@ function getRsvpSheet() {
   var name = CONFIG.RSVP_SHEET_NAME || "RSVPs";
   var sheet = ss.getSheetByName(name) || ss.insertSheet(name);
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(["Received", "Name", "Email", "Attending", "Guests", "Note"]);
+    sheet.appendRow(["Received", "Name", "Email", "Attending", "Guests", "Note", "Code Hash", "Used", "Used At", "Code Created"]);
+    sheet.getRange(1, 1, 1, 10).setFontWeight("bold");
+    sheet.setFrozenRows(1);
+  } else {
+    // Backfill verification columns on existing sheets created before this
+    // feature was added.
+    var headers = sheet.getRange(1, 1, 1, Math.min(10, sheet.getLastColumn())).getValues()[0];
+    if (headers.length < 7 || headers[6] !== "Code Hash") {
+      sheet.getRange(1, 7, 1, 4).setValues([["Code Hash", "Used", "Used At", "Code Created"]]);
+      sheet.getRange(1, 7, 1, 4).setFontWeight("bold");
+    }
+  }
+  return sheet;
+}
+
+/* ---------------- Attendance verification ---------------- */
+
+// Clean alphabet — no ambiguous characters (0/O, 1/I/L) for manual entry.
+var CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+var CODE_LENGTH = 12; // 12 chars from 30-char alphabet ≈ 59 bits of entropy
+
+/**
+ * SHA-256 hash of a verification code, returned as a hex string. Only the
+ * hash is stored in the sheet so a spreadsheet compromise does not reveal
+ * usable codes.
+ */
+function hashCode(code) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(code));
+  var hex = "";
+  for (var i = 0; i < bytes.length; i++) {
+    var b = (bytes[i] + 256) % 256;
+    hex += (b < 16 ? "0" : "") + b.toString(16);
+  }
+  return hex;
+}
+
+/**
+ * Generate a unique, cryptographically random verification code.
+ * Returns { code, hash }. The caller stores the hash and sends the
+ * plaintext code to the guest (never persisted).
+ */
+function generateVerificationCode(sheet) {
+  var existingHashes = {};
+  if (sheet && sheet.getLastRow() > 1) {
+    var hashes = sheet.getRange(2, 7, sheet.getLastRow() - 1, 1).getValues();
+    for (var i = 0; i < hashes.length; i++) {
+      if (hashes[i][0]) existingHashes[String(hashes[i][0])] = true;
+    }
+  }
+  for (var attempt = 0; attempt < 10; attempt++) {
+    var code = "";
+    var rnd = Utilities.getRandomBytes(CODE_LENGTH);
+    for (var j = 0; j < CODE_LENGTH; j++) {
+      code += CODE_ALPHABET.charAt((rnd[j] + 256) % 256 % CODE_ALPHABET.length);
+    }
+    var formatted = "WED-" + code.match(/.{1,4}/g).join("-");
+    var hash = hashCode(formatted);
+    if (!existingHashes[hash]) return { code: formatted, hash: hash };
+  }
+  throw new Error("Could not generate a unique verification code");
+}
+
+/**
+ * Return the entry-attempt log sheet, creating it with headers if needed.
+ */
+function getEntrySheet() {
+  var ss = getRsvpSheet().getParent();
+  var sheet = ss.getSheetByName("Entries") || ss.insertSheet("Entries");
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["Timestamp", "Code (masked)", "Name", "Email", "Status", "Staff"]);
     sheet.getRange(1, 1, 1, 6).setFontWeight("bold");
     sheet.setFrozenRows(1);
   }
   return sheet;
+}
+
+function maskCode(code) {
+  var parts = String(code).split("-");
+  if (parts.length < 2) return "WED-•";
+  var masked = [parts[0]];
+  for (var i = 1; i < parts.length - 1; i++) masked.push("••••");
+  masked.push(parts[parts.length - 1]);
+  return masked.join("-");
+}
+
+function logEntryAttempt(code, name, email, status, staff) {
+  try {
+    getEntrySheet().appendRow([new Date(), maskCode(code), name || "", email || "", status, staff || ""]);
+  } catch (err) {
+    console.warn("[verify] entry log write failed: " + err);
+  }
+}
+
+function isCodeExpired(createdAt) {
+  if (!CONFIG.EVENT_DATE) return false;
+  var eventDate = new Date(CONFIG.EVENT_DATE + "T00:00:00");
+  var expiry = new Date(eventDate.getTime() + 2 * 24 * 60 * 60 * 1000);
+  return new Date() > expiry;
+}
+
+/**
+ * Verify a guest's entry code.
+ * body: { action:"verify", code, staff }
+ * status: "valid" | "duplicate" | "invalid" | "expired"
+ */
+function handleVerify(body) {
+  var code = String(body.code || "").trim().toUpperCase();
+  var staff = String(body.staff || "").trim();
+  if (!code) return json({ ok: false, status: "invalid", error: "No verification code provided." });
+
+  if (code.indexOf("WED-") !== 0) {
+    var clean = code.replace(/[^A-Z0-9]/g, "");
+    if (clean.length === 12) code = "WED-" + clean.match(/.{1,4}/g).join("-");
+  }
+
+  var hash = hashCode(code);
+  var sheet = getRsvpSheet();
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) {
+    logEntryAttempt(code, "", "", "invalid", staff);
+    return json({ ok: false, status: "invalid", error: "Unrecognized verification code." });
+  }
+
+  var rows = sheet.getRange(2, 1, lastRow - 1, 10).getValues();
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][6]) === hash) {
+      var rowNum = i + 2;
+      var name = rows[i][1];
+      var email = rows[i][2];
+      var attending = rows[i][3];
+      var guests = rows[i][4];
+      var used = rows[i][7] === true || String(rows[i][7]).toLowerCase() === "true";
+      var usedAt = rows[i][8];
+      var createdAt = rows[i][9];
+
+      if (isCodeExpired(createdAt)) {
+        logEntryAttempt(code, name, email, "expired", staff);
+        return json({ ok: false, status: "expired", error: "This verification code has expired.", name: name, email: email, guests: guests });
+      }
+
+      if (used) {
+        logEntryAttempt(code, name, email, "duplicate", staff);
+        return json({ ok: false, status: "duplicate", error: "This code has already been used for entry.", name: name, email: email, guests: guests, usedAt: usedAt });
+      }
+
+      sheet.getRange(rowNum, 8).setValue(true);
+      sheet.getRange(rowNum, 9).setValue(new Date());
+      logEntryAttempt(code, name, email, "valid", staff);
+      return json({ ok: true, status: "valid", name: name, email: email, attending: attending, guests: guests });
+    }
+  }
+
+  logEntryAttempt(code, "", "", "invalid", staff);
+  return json({ ok: false, status: "invalid", error: "Unrecognized verification code." });
 }

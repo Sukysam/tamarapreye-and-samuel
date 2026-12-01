@@ -193,7 +193,9 @@
       var lines = [];
       if (notify) {
         if (notify.guest && notify.guest.ok && !notify.guest.skipped) {
-          lines.push("A confirmation email has been sent to your inbox.");
+          lines.push(attending === "yes"
+            ? "A confirmation email with your entry pass (QR code) has been sent to your inbox."
+            : "A confirmation email has been sent to your inbox.");
           lines.push("If you don't see it, please check your spam or junk folder.");
         } else if (notify.guest && notify.guest.error) {
           lines.push("We received your response, but the confirmation email could not be sent.");
