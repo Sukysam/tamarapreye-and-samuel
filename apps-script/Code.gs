@@ -294,8 +294,11 @@ function getHostEmails() {
     if (e) list.push(e);
   }
   if (list.length === 0) {
+    // For "Execute as: Me" web apps, getEffectiveUser() returns the
+    // deployer's address even when the caller is anonymous (getActiveUser
+    // returns empty in that case).
     try {
-      var me = Session.getActiveUser().getEmail();
+      var me = Session.getEffectiveUser().getEmail();
       if (me) list.push(me);
     } catch (err) {
       console.warn("[notify] could not resolve host email: " + err);
