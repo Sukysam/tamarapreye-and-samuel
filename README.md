@@ -47,6 +47,35 @@ page cannot grant host powers on its own.
 HEIC. Live progress bars, size/type validation, per-file retry, and clear
 success / awaiting-approval / error feedback.
 
+## RSVPs
+
+Responses from the invitation form are `POST`ed to the Apps Script endpoint
+(`action: "rsvp"`) and appended as rows to a Google Sheet:
+
+| Column | Notes |
+| --- | --- |
+| Received | Timestamp generated **server-side** (the browser clock is not trusted) |
+| Name | Trimmed, 2–120 characters |
+| Email | Format-validated |
+| Attending | `yes` or `no` |
+| Guests | Integer 1–20; forced to `0` when declining |
+| Note | Trimmed, capped at 1000 characters |
+
+The sheet is created automatically the first time one arrives:
+
+- Spreadsheet named **Wedding RSVPs**, tab `RSVPs`, with a bold frozen header row.
+- Its ID is remembered in the script's properties, so it is created only once.
+- To use your own sheet instead, put its ID (from
+  `.../spreadsheets/d/<ID>/edit`) in `CONFIG.RSVP_SHEET_ID`.
+
+The endpoint is unauthenticated, so anyone with the URL can add a row. Only
+guest-facing fields are accepted and all values are length-capped, but there is
+no rate limiting — treat the sheet as trusted input and check it before the day.
+
+**If `rsvpEndpoint` is empty**, the page keeps responses in the visitor's own
+browser (`localStorage`) and shows a warning in the console. They are then
+**never delivered** to the hosts.
+
 ## Connect Google Drive
 
 1. Create a folder in Google Drive for the event photos and copy its URL.
@@ -55,8 +84,8 @@ success / awaiting-approval / error feedback.
 3. In that file set:
    - `CONFIG.FOLDER` — your Drive folder URL or bare folder ID
    - `CONFIG.HOST_CODE` and `CONFIG.GUEST_CODES` — your own secrets
-4. Run any function once to authorise the Drive scope
-   (**Advanced → Go to … (unsafe)** on the consent screen).
+4. Run any function once to authorise the scopes — Drive (photos) and Sheets
+   (RSVPs) — choosing **Advanced → Go to … (unsafe)** on the consent screen.
 5. **Deploy → New deployment → Web app**
    - Execute as: **Me**
    - Who has access: **Anyone** *(not “Anyone with Google account” — guests are
@@ -82,11 +111,14 @@ Supply real values one of two ways:
 window.ALBUM_LOCAL_CONFIG = {
   driveEndpoint: "https://script.google.com/macros/s/YOUR-DEPLOYMENT/exec",
   driveFolderUrl: "https://drive.google.com/drive/folders/YOUR-FOLDER-ID",
+  rsvpEndpoint: "https://script.google.com/macros/s/YOUR-DEPLOYMENT/exec",
   demo: { hostCode: "YOUR-HOST-CODE", guestCode: "YOUR-GUEST-CODE" }
 };
 ```
 
 `demo` codes apply only in local mode; real roles always come from the endpoint.
+The same `config.local.js` is loaded by `index.html` and `photos.html`, so one
+file configures both pages.
 
 ## Publish with GitHub Pages
 

@@ -19,6 +19,15 @@
  *  4. Verify: open  <your-exec-url>?action=ping  in a browser — you
  *     should see {"ok":true,"message":"Album endpoint is live"}.
  *
+ *  RSVP STORAGE
+ *  ------------------------------------------------------------------
+ *  RSVPs sent from the invitation page (action "rsvp") are appended as rows
+ *  to a Google Sheet. By default the script creates a spreadsheet named
+ *  "Wedding RSVPs" the first time one arrives and remembers its ID in the
+ *  script's properties — no setup required. To use your own Sheet instead,
+ *  create it and paste its ID (from the URL .../spreadsheets/d/<ID>/edit)
+ *  into CONFIG.RSVP_SHEET_ID below.
+ *
  *  NOTE ON IMAGE VISIBILITY
  *  ------------------------------------------------------------------
  *  When CONFIG.PUBLIC_IMAGES is true, each uploaded file is shared as
@@ -44,7 +53,10 @@ var CONFIG = {
   REQUIRE_APPROVAL: false,
   MAX_FILE_MB: 15,
   PUBLIC_IMAGES: true,
-  ALLOWED_TYPES: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif"]
+  ALLOWED_TYPES: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif"],
+  // RSVP sheet — leave RSVP_SHEET_ID empty to auto-create "Wedding RSVPs".
+  RSVP_SHEET_ID: "",
+  RSVP_SHEET_NAME: "RSVPs"
 };
 
 /* ---------------- HTTP entry points ---------------- */
@@ -72,6 +84,7 @@ function doPost(e) {
       case "feature":  return handleFeature(body);
       case "delete":   return handleDelete(body);
       case "like":     return handleLike(body);
+      case "rsvp":     return handleRsvp(body);
       default:         return json({ ok: false, error: "Unknown action: " + body.action });
     }
   } catch (err) {
@@ -237,4 +250,54 @@ function handleLike(body) {
   meta.likes = Math.max(0, (meta.likes || 0) + (body.delta === -1 ? -1 : 1));
   writeMeta(f, meta);
   return json({ ok: true, likes: meta.likes });
+}
+
+/* ---------------- RSVPs ---------------- */
+
+function handleRsvp(body) {
+  var name = String(body.name || "").trim();
+  var email = String(body.email || "").trim();
+  var attending = body.attending === "yes" ? "yes" : (body.attending === "no" ? "no" : "");
+  var note = String(body.note || "").trim();
+  var guests = parseInt(body.guests, 10);
+
+  // Cap free text first so a malicious caller cannot post huge values.
+  if (name.length > 120) name = name.slice(0, 120);
+  if (email.length > 200) email = email.slice(0, 200);
+  if (note.length > 1000) note = note.slice(0, 1000);
+
+  if (name.length < 2) return json({ ok: false, error: "Please provide your name." });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ ok: false, error: "Please provide a valid email address." });
+  if (!attending) return json({ ok: false, error: "Please choose whether you can attend." });
+
+  if (attending === "no") guests = 0;
+  else if (isNaN(guests) || guests < 1) guests = 1;
+  else if (guests > 20) guests = 20;
+
+  var sheet = getRsvpSheet();
+  // The timestamp is generated here rather than trusting the browser clock.
+  sheet.appendRow([new Date(), name, email, attending, guests, note]);
+
+  return json({ ok: true, attending: attending, guests: guests });
+}
+
+function getRsvpSheet() {
+  var props = PropertiesService.getScriptProperties();
+  var id = CONFIG.RSVP_SHEET_ID || props.getProperty("RSVP_SHEET_ID");
+  var ss = null;
+  if (id) {
+    try { ss = SpreadsheetApp.openById(id); } catch (err) { ss = null; }
+  }
+  if (!ss) {
+    ss = SpreadsheetApp.create("Wedding RSVPs");
+    props.setProperty("RSVP_SHEET_ID", ss.getId());
+  }
+  var name = CONFIG.RSVP_SHEET_NAME || "RSVPs";
+  var sheet = ss.getSheetByName(name) || ss.insertSheet(name);
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["Received", "Name", "Email", "Attending", "Guests", "Note"]);
+    sheet.getRange(1, 1, 1, 6).setFontWeight("bold");
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
 }

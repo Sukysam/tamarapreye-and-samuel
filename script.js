@@ -16,8 +16,19 @@
     // Free-text venue used for the map deep-link and the .ics
     venue: "Glasshouse, Vibes by Ann",
     // Ambient music file (optional — the page works without it)
-    music: "assets/music.mp3"
+    music: "assets/music.mp3",
+    // RSVPs are POSTed here to be stored in a Google Sheet. This is the same
+    // Apps Script Web App URL used by the album (see apps-script/Code.gs).
+    // Leave empty to keep responses in this browser only — they are then
+    // never sent to the hosts.
+    rsvpEndpoint: ""
   };
+
+  // Merge local overrides (config.local.js) so the real endpoint stays out of git.
+  (function mergeLocalConfig() {
+    var local = window.ALBUM_LOCAL_CONFIG;
+    if (local && local.rsvpEndpoint) CONFIG.rsvpEndpoint = local.rsvpEndpoint;
+  })();
 
   var WEDDING_DATE = new Date(CONFIG.weddingDate);
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -162,6 +173,42 @@
     }
   });
 
+  function showThanks(name, attending) {
+    form.style.display = "none";
+    successMsg.textContent = attending === "yes"
+      ? "Wonderful — we can't wait to see you, " + name.split(" ")[0] + "."
+      : "Thank you for letting us know, " + name.split(" ")[0] + ". You'll be missed.";
+    success.classList.add("show");
+  }
+
+  function sendRsvp(entry) {
+    // Without a backend the response stays on this device — the hosts do not
+    // receive it. Set CONFIG.rsvpEndpoint (config.local.js) to store it.
+    if (!CONFIG.rsvpEndpoint) {
+      console.warn("[RSVP] CONFIG.rsvpEndpoint is not set — this response was NOT sent to the hosts.");
+      try {
+        var all = JSON.parse(localStorage.getItem("wedding-rsvp") || "[]");
+        all.push({
+          name: entry.name, email: entry.email, attending: entry.attending,
+          guests: entry.guests, note: entry.note, ts: new Date().toISOString()
+        });
+        localStorage.setItem("wedding-rsvp", JSON.stringify(all));
+      } catch (_) { /* storage may be unavailable (private mode) */ }
+      return Promise.resolve();
+    }
+    // Sent as "text/plain" — a CORS "simple request", so no pre-flight is needed.
+    return fetch(CONFIG.rsvpEndpoint, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(entry)
+    }).then(function (res) {
+      if (!res.ok) throw new Error("Server error " + res.status);
+      return res.json();
+    }).then(function (data) {
+      if (!data || !data.ok) throw new Error((data && data.error) || "Could not send your response.");
+    });
+  }
+
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     var name = nameInput.value.trim();
@@ -181,24 +228,26 @@
     }
 
     var entry = {
+      action: "rsvp",
       name: name,
       email: email,
       attending: attending.value,
       guests: attending.value === "yes" ? guestsSelect.value : "0",
-      note: noteInput.value.trim(),
-      ts: new Date().toISOString()
+      note: noteInput.value.trim()
     };
-    try {
-      var all = JSON.parse(localStorage.getItem("wedding-rsvp") || "[]");
-      all.push(entry);
-      localStorage.setItem("wedding-rsvp", JSON.stringify(all));
-    } catch (_) { /* storage may be unavailable (private mode) */ }
 
-    form.style.display = "none";
-    successMsg.textContent = attending.value === "yes"
-      ? "Wonderful — we can't wait to see you, " + name.split(" ")[0] + "."
-      : "Thank you for letting us know, " + name.split(" ")[0] + ". You'll be missed.";
-    success.classList.add("show");
+    var submitBtn = form.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Sending…";
+
+    sendRsvp(entry).then(function () {
+      showThanks(name, attending.value);
+    }).catch(function (err) {
+      setErr("formErr", err.message || "Something went wrong. Please try again.");
+    }).finally(function () {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Send Response";
+    });
   });
 
   /* ---------------- Add to calendar (.ics) ---------------- */
