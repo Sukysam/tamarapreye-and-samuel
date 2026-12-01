@@ -346,12 +346,12 @@ function logNotification(channel, recipient, event, status, detail) {
 function buildGuestEmail(rsvp) {
   var couple = CONFIG.WEDDING_COUPLE;
   var attendingText = rsvp.attending === "yes"
-    ? "We're delighted you'll be joining us."
-    : "We'll miss you and thank you for letting us know.";
+    ? "We're so happy you'll be celebrating with us — we can't wait to see you there."
+    : "We'll miss having you there, and thank you for letting us know.";
   var guestsText = rsvp.attending === "yes"
-    ? ("Guests (including you): " + rsvp.guests)
-    : "You've let us know you won't be able to attend.";
-  var noteLine = rsvp.note ? ("Your message: " + rsvp.note) : "";
+    ? ("Number of guests (including you): " + rsvp.guests)
+    : "We've noted that you won't be able to join us.";
+  var noteLine = rsvp.note ? ("Your note: \"" + rsvp.note + "\"") : "";
 
   // Verification section — only for guests attending and when a code was issued.
   var hasCode = rsvp.attending === "yes" && rsvp.code;
@@ -361,32 +361,32 @@ function buildGuestEmail(rsvp) {
     : "";
 
   var textLines = [
-    "Dear " + rsvp.name + ",",
+    "Hi " + rsvp.name + ",",
     "",
-    "Thank you for your RSVP to " + couple + "'s wedding.",
+    "Thank you for letting us know about " + couple + "'s wedding.",
     attendingText,
     "",
-    "Date: " + CONFIG.WEDDING_DATE_TEXT,
-    "Venue: " + CONFIG.WEDDING_VENUE,
-    guestsText,
+    "Here are the details:",
+    "  Date & time: " + CONFIG.WEDDING_DATE_TEXT,
+    "  Venue:       " + CONFIG.WEDDING_VENUE,
+    "  " + guestsText,
     noteLine
   ];
 
   if (hasCode) {
     textLines.push("");
-    textLines.push("━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-    textLines.push("YOUR ENTRY PASS");
+    textLines.push("Your entry pass is below. Please bring this email with you to the venue —");
+    textLines.push("our team will scan the QR code or check the code at the entrance.");
     textLines.push("");
-    textLines.push("Verification code: " + rsvp.code);
-    textLines.push("");
-    textLines.push("Please bring this email to the venue. Show the QR code or the code");
-    textLines.push("above at the entrance, and our team will verify your entry.");
+    textLines.push("Your entry code: " + rsvp.code);
     textLines.push("");
     textLines.push("Verify online: " + verifyLink);
     textLines.push("");
-    textLines.push("This code is unique to you and may only be used once.");
+    textLines.push("This code is for you only and can be used once.");
   }
 
+  textLines.push("");
+  textLines.push("If you have any questions, just reply to this email.");
   textLines.push("");
   textLines.push("With love,");
   textLines.push(couple);
@@ -395,30 +395,34 @@ function buildGuestEmail(rsvp) {
   var verificationHtml = "";
   if (hasCode) {
     verificationHtml =
-      '<div style="margin:24px 0;padding:20px;border:2px dashed #b03060;border-radius:12px;text-align:center;background:#fff8fa">' +
-        '<p style="font-size:13px;letter-spacing:1px;color:#888;margin:0 0 8px">YOUR ENTRY PASS</p>' +
-        '<img src="' + qrUrl + '" alt="Entry QR code" width="220" height="220" style="display:block;margin:0 auto 12px;border:0" />' +
-        '<p style="font-family:monospace;font-size:22px;letter-spacing:3px;color:#b03060;margin:8px 0 4px">' + rsvp.code + '</p>' +
-        '<p style="font-size:13px;color:#666;margin:0 0 10px">Show this QR code or code at the entrance to verify your entry.</p>' +
-        '<a href="' + verifyLink + '" style="color:#b03060;text-decoration:underline;font-size:13px">Verify online →</a>' +
-        '<p style="font-size:11px;color:#999;margin:10px 0 0">This code is unique to you and may only be used once.</p>' +
+      '<div style="margin:28px 0;padding:22px;border:2px dashed #b03060;border-radius:14px;text-align:center;background:#fff8fa">' +
+        '<p style="font-size:13px;letter-spacing:2px;color:#999;margin:0 0 10px;text-transform:uppercase">Your Entry Pass</p>' +
+        // QR image is embedded inline via cid: (see sendGuestConfirmation); if
+        // the embed failed, this falls back to the external URL so it still shows.
+        '<img src="cid:entry-qr" alt="Entry QR code" width="220" height="220" style="display:block;margin:0 auto 14px;border:0" onerror="this.onerror=null;this.src=\'' + qrUrl + '\'" />' +
+        '<p style="font-family:monospace;font-size:24px;letter-spacing:4px;color:#b03060;margin:10px 0 6px;font-weight:bold">' + rsvp.code + '</p>' +
+        '<p style="font-size:13px;color:#666;margin:0 0 12px">Bring this email to the venue — show the QR code or code above at the entrance.</p>' +
+        '<a href="' + verifyLink + '" style="color:#b03060;text-decoration:underline;font-size:13px">Open verification page →</a>' +
+        '<p style="font-size:11px;color:#999;margin:12px 0 0">This code is unique to you and may be used only once.</p>' +
       '</div>';
   }
 
   var html =
-    '<div style="font-family:Georgia,serif;max-width:520px;margin:auto;padding:24px;color:#333">' +
-      '<p style="font-size:18px">Dear ' + rsvp.name + ',</p>' +
-      '<p>Thank you for your RSVP to <strong>' + couple + '</strong>\'s wedding.</p>' +
-      '<p>' + attendingText + '</p>' +
-      '<p><strong>Date:</strong> ' + CONFIG.WEDDING_DATE_TEXT + '<br>' +
+    '<div style="font-family:Georgia,\'Times New Roman\',serif;max-width:520px;margin:auto;padding:28px 24px;color:#2b1a21;background:#fdf6f0;border-radius:14px">' +
+      '<p style="font-size:19px;margin-bottom:6px">Hi ' + rsvp.name + ',</p>' +
+      '<p style="margin:8px 0">Thank you for letting us know about <strong>' + couple + '</strong>\'s wedding.</p>' +
+      '<p style="margin:8px 0">' + attendingText + '</p>' +
+      '<p style="margin:16px 0 8px;font-weight:bold">Event details</p>' +
+      '<p style="margin:4px 0"><strong>Date &amp; time:</strong> ' + CONFIG.WEDDING_DATE_TEXT + '<br>' +
       '<strong>Venue:</strong> ' + CONFIG.WEDDING_VENUE + '<br>' +
       '<strong>' + guestsText + '</strong></p>' +
-      (noteLine ? '<p style="font-style:italic">' + noteLine + '</p>' : '') +
+      (noteLine ? '<p style="margin:12px 0;font-style:italic;color:#6b1d3a">' + noteLine + '</p>' : '') +
       verificationHtml +
-      '<p>With love,<br><strong>' + couple + '</strong></p>' +
+      '<p style="margin:16px 0 4px">If you have any questions, just reply to this email.</p>' +
+      '<p style="margin-top:16px">With love,<br><strong style="color:#b03060">' + couple + '</strong></p>' +
     '</div>';
 
-  return { text: text, html: html };
+  return { text: text, html: html, qrUrl: qrUrl, hasCode: hasCode };
 }
 
 /**
@@ -438,10 +442,23 @@ function sendGuestConfirmation(rsvp) {
       name: CONFIG.RSVP_FROM_NAME || CONFIG.WEDDING_COUPLE
     };
     if (replyTo) msg.replyTo = replyTo;
+
+    // Embed the QR code as an inline attachment so the email has no external
+    // image references (a common spam trigger). Falls back to external URL if
+    // the fetch fails — the <img onerror> in the HTML handles that case.
+    if (body.hasCode && body.qrUrl) {
+      try {
+        var qrBlob = UrlFetchApp.fetch(body.qrUrl).getBlob().setName("entry-qr.png");
+        msg.inlineImages = { "entry-qr": qrBlob };
+      } catch (e) {
+        console.warn("[notify] QR embed failed, falling back to external URL: " + e);
+      }
+    }
+
     MailApp.sendEmail(msg);
     var quota = 0;
     try { quota = MailApp.getRemainingDailyQuota(); } catch (_) {}
-    logNotification("email", rsvp.email, "guest-confirmation", "sent", "remaining quota: " + quota);
+    logNotification("email", rsvp.email, "guest-confirmation", "sent", "remaining quota: " + quota + (msg.inlineImages ? ", qr: inline" : ", qr: external"));
     return { ok: true };
   } catch (err) {
     logNotification("email", rsvp.email, "guest-confirmation", "error", String(err && err.message || err));
