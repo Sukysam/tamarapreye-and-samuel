@@ -18,8 +18,8 @@
   // git-ignored config.local.js (loaded by photos.html before this file),
   // or can be entered once in Host Settings — the browser remembers them.
   var CONFIG = {
-    // Your deployed Apps Script Web App URL (ends in /exec).
-    driveEndpoint: "",
+    // Public endpoint URL; access codes are verified by the Apps Script backend.
+    driveEndpoint: "https://script.google.com/macros/s/AKfycbzh-WsChucJUvB7lcID3vjNXSfReumpZJHKNees5I5aQKWVbYzHdyrhdG5CxPiCSjD05Q/exec",
     // Optional public Drive folder link (shown to hosts as a shortcut).
     driveFolderUrl: "",
     // Album rules (also editable from Host Settings).
