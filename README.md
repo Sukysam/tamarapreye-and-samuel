@@ -76,6 +76,56 @@ no rate limiting — treat the sheet as trusted input and check it before the da
 browser (`localStorage`) and shows a warning in the console. They are then
 **never delivered** to the hosts.
 
+### RSVP notifications
+
+After a successful RSVP the Apps Script sends notifications through three
+channels. Each is independent — a failure in one never rolls back the RSVP
+row or blocks the others.
+
+| Channel | Recipient | Trigger |
+| --- | --- | --- |
+| **Email** | RSVP submitter | `CONFIG.NOTIFY_GUEST` (default `true`) — confirmation with date, venue and guest count |
+| **Email** | Host(s) in `CONFIG.HOST_EMAILS` | `CONFIG.NOTIFY_HOST` (default `true`) — new-RSVP alert with all fields |
+| **In-app** | RSVP submitter | Always — the success screen states whether a confirmation email was sent |
+| **Push** | Subscribed browsers | `CONFIG.VAPID_PUBLIC_KEY` set — opt-in via the success screen |
+
+**Email** is sent from the Google account that deployed the web app
+(*Execute as: Me*). The first RSVP after deploying the updated script will
+prompt you to authorise the **Gmail** scope — choose **Advanced → Go to …
+(unsafe)** on the consent screen, the same as for Drive/Sheets.
+
+Configure these in the `RSVP NOTIFICATIONS` block of `apps-script/Code.gs`:
+
+- `HOST_EMAILS` — array of addresses that receive each new RSVP. Leave empty
+  to auto-use the deploying account's address.
+- `NOTIFY_GUEST` / `NOTIFY_HOST` — toggle each email channel.
+- `RSVP_REPLY_TO` — reply-to shown on the guest confirmation.
+- `WEDDING_COUPLE`, `WEDDING_DATE_TEXT`, `WEDDING_VENUE` — used in the email
+  templates.
+- `VAPID_PUBLIC_KEY` — set to enable browser push (see below).
+
+**Delivery audit.** Every notification event is appended to a `NotifyLog`
+tab in the *Wedding RSVPs* spreadsheet (Time, Channel, Recipient, Event,
+Status, Detail). This lets you check delivery without opening the script
+editor. Events are also written to the Apps Script **Executions** log.
+
+**Push notifications** (optional):
+
+1. Generate a VAPID key pair — e.g. with the `web-push` npm package:
+   `npx web-push generate-vapid-keys`.
+2. Put the **public** key in `CONFIG.VAPID_PUBLIC_KEY`.
+3. Put the **private** key in the script's properties:
+   Apps Script editor → **Project Settings → Script Properties → Add row**,
+   name `VAPID_PRIVATE_KEY`.
+4. Redeploy. Visitors can then opt in via the "Enable push notifications"
+   link on the RSVP success screen. Subscriptions are stored in a `PushSubs`
+   tab.
+
+   > The current `sendPushNotifications` implementation stores and logs
+   > subscriptions; full Web Push (RFC 8291) message signing requires an
+   > ECDH/JWT library loaded into the Apps Script project. Until then, push
+   > events are recorded as `queued` in `NotifyLog`.
+
 ## Connect Google Drive
 
 1. Create a folder in Google Drive for the event photos and copy its URL.
@@ -140,12 +190,13 @@ Host Settings on the published site too.
 ```
 index.html          invitation (all-in-one)
 styles.css          invitation styles
-script.js           invitation interactions (countdown, RSVP, .ics, petals)
+script.js           invitation interactions (countdown, RSVP, .ics, petals, push)
 photos.html         shared album
 photos.css          album styles
 photos.js           album logic (auth, upload, moderation, lightbox)
 config.local.js     local overrides — git-ignored
 invitation.html     print artboard (5 × 7 in)
+sw.js               service worker (push notifications)
 apps-script/Code.gs Drive backend (Apps Script Web App)
 favicon.svg         site icon (T&S monogram)
 assets/             images (invite-bg.jpg)

@@ -182,11 +182,25 @@
     }
   });
 
-  function showThanks(name, attending) {
+  function showThanks(name, attending, notify) {
     form.style.display = "none";
     successMsg.textContent = attending === "yes"
       ? "Wonderful — we can't wait to see you, " + name.split(" ")[0] + "."
       : "Thank you for letting us know, " + name.split(" ")[0] + ". You'll be missed.";
+    // In-app notification: surface email delivery status.
+    var note = $("notifyNote");
+    if (note) {
+      var lines = [];
+      if (notify) {
+        if (notify.guest && notify.guest.ok && !notify.guest.skipped) {
+          lines.push("A confirmation email has been sent to your inbox.");
+        } else if (notify.guest && notify.guest.error) {
+          lines.push("We received your response, but the confirmation email could not be sent.");
+        }
+      }
+      note.textContent = lines.join(" ");
+      note.style.display = lines.length ? "" : "none";
+    }
     success.classList.add("show");
   }
 
@@ -215,6 +229,7 @@
       return res.json();
     }).then(function (data) {
       if (!data || !data.ok) throw new Error((data && data.error) || "Could not send your response.");
+      return data;
     });
   }
 
@@ -249,8 +264,8 @@
     submitBtn.disabled = true;
     submitBtn.textContent = "Sending…";
 
-    sendRsvp(entry).then(function () {
-      showThanks(name, attending.value);
+    sendRsvp(entry).then(function (data) {
+      showThanks(name, attending.value, data && data.notify);
     }).catch(function (err) {
       setErr("formErr", err.message || "Something went wrong. Please try again.");
     }).finally(function () {
@@ -327,5 +342,48 @@
       });
       requestAnimationFrame(draw);
     })();
+  }
+
+  /* ---------------- Service worker + push notifications ---------------- */
+  // Registers the service worker and offers push opt-in after RSVP.
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* offline/unsupported */ });
+  }
+
+  window.enablePushNotifications = function () {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      alert("This browser does not support push notifications.");
+      return;
+    }
+    fetch(CONFIG.rsvpEndpoint + "?action=push-config").then(function (r) { return r.json(); }).then(function (cfg) {
+      if (!cfg || !cfg.enabled || !cfg.vapidPublicKey) {
+        alert("Push notifications are not configured for this site.");
+        return;
+      }
+      var key = urlB64ToUint8Array(cfg.vapidPublicKey);
+      return navigator.serviceWorker.ready.then(function (reg) {
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      }).then(function (sub) {
+        return fetch(CONFIG.rsvpEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "pushsub", subscribe: true,
+            endpoint: sub.endpoint,
+            p256dh: btoa(String.fromCharCode.apply(null, new Uint8Array(sub.getKey("p256dh")))),
+            auth: btoa(String.fromCharCode.apply(null, new Uint8Array(sub.getKey("auth"))))
+          })
+        });
+      }).then(function () { alert("Push notifications enabled."); });
+    }).catch(function (err) { alert("Could not enable push: " + err.message); });
+  };
+
+  function urlB64ToUint8Array(base64String) {
+    var padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    var base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    var raw = window.atob(base64);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
   }
 })();
