@@ -73,6 +73,8 @@ var CONFIG = {
   // Reply-To shown on the guest confirmation email. Leave empty to use
   // the deploying account's address.
   RSVP_REPLY_TO: "",
+  // Display name shown as the sender (e.g. in Gmail's From field).
+  RSVP_FROM_NAME: "TamaraPreye & Samuel's Wedding",
   // Details used in the email templates.
   WEDDING_COUPLE: "TamaraPreye & Samuel",
   WEDDING_DATE_TEXT: "Saturday, 5 December 2026, 5:00 PM",
@@ -382,15 +384,19 @@ function sendGuestConfirmation(rsvp) {
   if (!CONFIG.NOTIFY_GUEST) return { ok: true, skipped: true, reason: "disabled" };
   try {
     var body = buildGuestEmail(rsvp);
+    var replyTo = CONFIG.RSVP_REPLY_TO || getHostEmails()[0] || "";
     var msg = {
       to: rsvp.email,
       subject: "Your RSVP — " + CONFIG.WEDDING_COUPLE + "'s wedding",
       body: body.text,
-      htmlBody: body.html
+      htmlBody: body.html,
+      name: CONFIG.RSVP_FROM_NAME || CONFIG.WEDDING_COUPLE
     };
-    if (CONFIG.RSVP_REPLY_TO) msg.replyTo = CONFIG.RSVP_REPLY_TO;
+    if (replyTo) msg.replyTo = replyTo;
     MailApp.sendEmail(msg);
-    logNotification("email", rsvp.email, "guest-confirmation", "sent");
+    var quota = 0;
+    try { quota = MailApp.getRemainingDailyQuota(); } catch (_) {}
+    logNotification("email", rsvp.email, "guest-confirmation", "sent", "remaining quota: " + quota);
     return { ok: true };
   } catch (err) {
     logNotification("email", rsvp.email, "guest-confirmation", "error", String(err && err.message || err));
@@ -429,7 +435,9 @@ function sendHostNotification(rsvp) {
       MailApp.sendEmail({
         to: addr,
         subject: subject,
-        body: text
+        body: text,
+        name: CONFIG.RSVP_FROM_NAME || "Wedding RSVP Bot",
+        replyTo: rsvp.email
       });
       logNotification("email", addr, "host-notification", "sent");
       sent.push(addr);
