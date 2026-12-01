@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TamaraPreye and Samuel">
+  <defs>
+    <radialGradient id="disc" cx="35%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#6B1530"/>
+      <stop offset="1" stop-color="#310A14"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#disc)"/>
+  <circle cx="32" cy="32" r="26" fill="none" stroke="#C86B8A" stroke-width="1.4" opacity=".7"/>
+  <text x="32" y="41.5" text-anchor="middle"
+        font-family="Georgia, 'Times New Roman', serif" font-size="23"
+        fill="#F3C7D3" letter-spacing="0.5">T&amp;S</text>
+</svg>

@@ -147,5 +147,10 @@ photos.js           album logic (auth, upload, moderation, lightbox)
 config.local.js     local overrides — git-ignored
 invitation.html     print artboard (5 × 7 in)
 apps-script/Code.gs Drive backend (Apps Script Web App)
-assets/             images and optional music
+favicon.svg         site icon (T&S monogram)
+assets/             images (invite-bg.jpg)
 ```
+
+Ambient music is off by default — no audio file ships with the site, so the
+music button hides itself. Drop a track into `assets/` and set `CONFIG.music`
+in `script.js` to switch the control back on.

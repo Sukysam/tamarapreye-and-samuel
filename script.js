@@ -15,8 +15,10 @@
     calendarTitle: "TamaraPreye & Samuel's Wedding",
     // Free-text venue used for the map deep-link and the .ics
     venue: "Glasshouse, Vibes by Ann",
-    // Ambient music file (optional — the page works without it)
-    music: "assets/music.mp3",
+    // Ambient music file. Blank by default: no audio ships with the site, and
+    // the music button hides itself when this is empty. Point it at a file
+    // (e.g. "assets/music.mp3") to bring the control back.
+    music: "",
     // RSVPs are POSTed here to be stored in a Google Sheet. This is the same
     // Apps Script Web App URL used by the album (see apps-script/Code.gs).
     // Leave empty to keep responses in this browser only — they are then
@@ -105,15 +107,20 @@
     return audio;
   }
   function playMusic() {
-    if (reduceMotion) return;
+    if (!CONFIG.music || reduceMotion) return;
     ensureAudio().play().then(function () { setMusicUI(true); }).catch(function () { setMusicUI(false); });
   }
   function startMusic() { playMusic(); }
   if (musicBtn) {
-    musicBtn.addEventListener("click", function () {
-      if (!audio || audio.paused) { playMusic(); }
-      else { audio.pause(); setMusicUI(false); }
-    });
+    if (!CONFIG.music) {
+      // Nothing to play — hide the control rather than offer a dead button.
+      musicBtn.hidden = true;
+    } else {
+      musicBtn.addEventListener("click", function () {
+        if (!audio || audio.paused) { playMusic(); }
+        else { audio.pause(); setMusicUI(false); }
+      });
+    }
   }
 
   /* ---------------- Scroll reveal ---------------- */
