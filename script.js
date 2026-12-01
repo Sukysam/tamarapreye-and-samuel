@@ -21,12 +21,14 @@
     music: "",
     // RSVPs are POSTed here to be stored in a Google Sheet. This is the same
     // Apps Script Web App URL used by the album (see apps-script/Code.gs).
-    // Leave empty to keep responses in this browser only — they are then
-    // never sent to the hosts.
-    rsvpEndpoint: ""
+    // The endpoint is intentionally public ("Anyone" access) so guests can
+    // submit without signing in. Leave empty to keep responses in this
+    // browser only — they are then never sent to the hosts.
+    rsvpEndpoint: "https://script.google.com/macros/s/AKfycbzh-WsChucJUvB7lcID3vjNXSfReumpZJHKNees5I5aQKWVbYzHdyrhdG5CxPiCSjD05Q/exec"
   };
 
-  // Merge local overrides (config.local.js) so the real endpoint stays out of git.
+  // Optional local override (config.local.js, git-ignored) — lets you point at
+  // a different endpoint during development without changing this file.
   (function mergeLocalConfig() {
     var local = window.ALBUM_LOCAL_CONFIG;
     if (local && local.rsvpEndpoint) CONFIG.rsvpEndpoint = local.rsvpEndpoint;
