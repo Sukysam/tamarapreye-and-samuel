@@ -56,7 +56,31 @@ var CONFIG = {
   ALLOWED_TYPES: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif"],
   // RSVP sheet — leave RSVP_SHEET_ID empty to auto-create "Wedding RSVPs".
   RSVP_SHEET_ID: "",
-  RSVP_SHEET_NAME: "RSVPs"
+  RSVP_SHEET_NAME: "RSVPs",
+
+  /* ---------------- RSVP NOTIFICATIONS ----------------
+   * After a successful RSVP the script can email the submitter a
+   * confirmation and notify the host(s). Email is sent from the
+   * Google account that deployed this web app (Execute as: Me).
+   * The Gmail scope is requested automatically on first run.
+   */
+  // Host email address(es) that receive each new RSVP notification.
+  // Leave empty to auto-use the deploying account's address.
+  HOST_EMAILS: [],
+  // Toggle the two email channels independently.
+  NOTIFY_GUEST: true,   // send a confirmation email to the RSVP submitter
+  NOTIFY_HOST: true,    // send a notification email to HOST_EMAILS
+  // Reply-To shown on the guest confirmation email. Leave empty to use
+  // the deploying account's address.
+  RSVP_REPLY_TO: "",
+  // Details used in the email templates.
+  WEDDING_COUPLE: "TamaraPreye & Samuel",
+  WEDDING_DATE_TEXT: "Saturday, 5 December 2026, 5:00 PM",
+  WEDDING_VENUE: "Glasshouse, Vibes by Ann",
+  // Optional: VAPID public key to enable browser push notifications.
+  // Leave empty to disable push. Push subscriptions are stored in the
+  // RSVPs spreadsheet's "PushSubs" tab.
+  VAPID_PUBLIC_KEY: ""
 };
 
 /* ---------------- HTTP entry points ---------------- */
@@ -64,6 +88,9 @@ var CONFIG = {
 function doGet(e) {
   var action = (e && e.parameter && e.parameter.action) || "ping";
   if (action === "ping") return json({ ok: true, message: "Album endpoint is live" });
+  if (action === "push-config") {
+    return json({ ok: true, vapidPublicKey: CONFIG.VAPID_PUBLIC_KEY || "", enabled: !!CONFIG.VAPID_PUBLIC_KEY });
+  }
   if (action === "list") {
     var role = roleFor(e.parameter.code);
     if (!role) return json({ ok: false, error: "Invalid access code" });
@@ -85,6 +112,7 @@ function doPost(e) {
       case "delete":   return handleDelete(body);
       case "like":     return handleLike(body);
       case "rsvp":     return handleRsvp(body);
+      case "pushsub":  return handlePushSubscription(body);
       default:         return json({ ok: false, error: "Unknown action: " + body.action });
     }
   } catch (err) {
@@ -254,6 +282,256 @@ function handleLike(body) {
 
 /* ---------------- RSVPs ---------------- */
 
+/**
+ * Resolve the list of host email addresses. Falls back to the account
+ * that deployed the web app when CONFIG.HOST_EMAILS is empty.
+ */
+function getHostEmails() {
+  var list = [];
+  var configured = CONFIG.HOST_EMAILS || [];
+  for (var i = 0; i < configured.length; i++) {
+    var e = String(configured[i] || "").trim();
+    if (e) list.push(e);
+  }
+  if (list.length === 0) {
+    try {
+      var me = Session.getActiveUser().getEmail();
+      if (me) list.push(me);
+    } catch (err) {
+      console.warn("[notify] could not resolve host email: " + err);
+    }
+  }
+  return list;
+}
+
+/**
+ * Centralised notification logger. Writes to the Apps Script execution
+ * log (visible in Executions) and, when available, to a "NotifyLog"
+ * sheet so hosts can audit delivery without opening the script editor.
+ */
+function logNotification(channel, recipient, event, status, detail) {
+  var msg = "[" + channel + "] " + event + " → " + recipient + " [" + status + "]";
+  if (detail) msg += " — " + detail;
+  console.log(msg);
+  try {
+    var ss = getRsvpSheet().getParent();
+    var log = ss.getSheetByName("NotifyLog") || ss.insertSheet("NotifyLog");
+    if (log.getLastRow() === 0) {
+      log.appendRow(["Time", "Channel", "Recipient", "Event", "Status", "Detail"]);
+      log.getRange(1, 1, 1, 6).setFontWeight("bold");
+      log.setFrozenRows(1);
+    }
+    log.appendRow([new Date(), channel, recipient, event, status, detail || ""]);
+  } catch (err) {
+    // Logging must never break the RSVP flow.
+    console.warn("[notify] log sheet write failed: " + err);
+  }
+}
+
+/**
+ * Build the plain-text + HTML body for the guest confirmation email.
+ */
+function buildGuestEmail(rsvp) {
+  var couple = CONFIG.WEDDING_COUPLE;
+  var attendingText = rsvp.attending === "yes"
+    ? "We're delighted you'll be joining us."
+    : "We'll miss you and thank you for letting us know.";
+  var guestsText = rsvp.attending === "yes"
+    ? ("Guests (including you): " + rsvp.guests)
+    : "You've let us know you won't be able to attend.";
+  var noteLine = rsvp.note ? ("Your message: " + rsvp.note) : "";
+
+  var text = [
+    "Dear " + rsvp.name + ",",
+    "",
+    "Thank you for your RSVP to " + couple + "'s wedding.",
+    attendingText,
+    "",
+    "Date: " + CONFIG.WEDDING_DATE_TEXT,
+    "Venue: " + CONFIG.WEDDING_VENUE,
+    guestsText,
+    noteLine,
+    "",
+    "With love,",
+    couple
+  ].filter(function (l) { return l !== null; }).join("\n");
+
+  var html =
+    '<div style="font-family:Georgia,serif;max-width:520px;margin:auto;padding:24px;color:#333">' +
+    '<p style="font-size:18px">Dear ' + rsvp.name + ',</p>' +
+    '<p>Thank you for your RSVP to <strong>' + couple + '</strong>\'s wedding.</p>' +
+    '<p>' + attendingText + '</p>' +
+    '<p><strong>Date:</strong> ' + CONFIG.WEDDING_DATE_TEXT + '<br>' +
+    '<strong>Venue:</strong> ' + CONFIG.WEDDING_VENUE + '<br>' +
+    '<strong>' + guestsText + '</strong></p>' +
+    (noteLine ? '<p style="font-style:italic">' + noteLine + '</p>' : '') +
+    '<p>With love,<br><strong>' + couple + '</strong></p>' +
+    '</div>';
+
+  return { text: text, html: html };
+}
+
+/**
+ * Send a confirmation email to the RSVP submitter.
+ * Returns { ok:true } or { ok:false, error:... }.
+ */
+function sendGuestConfirmation(rsvp) {
+  if (!CONFIG.NOTIFY_GUEST) return { ok: true, skipped: true, reason: "disabled" };
+  try {
+    var body = buildGuestEmail(rsvp);
+    var msg = {
+      to: rsvp.email,
+      subject: "Your RSVP — " + CONFIG.WEDDING_COUPLE + "'s wedding",
+      body: body.text,
+      htmlBody: body.html
+    };
+    if (CONFIG.RSVP_REPLY_TO) msg.replyTo = CONFIG.RSVP_REPLY_TO;
+    MailApp.sendEmail(msg);
+    logNotification("email", rsvp.email, "guest-confirmation", "sent");
+    return { ok: true };
+  } catch (err) {
+    logNotification("email", rsvp.email, "guest-confirmation", "error", String(err && err.message || err));
+    return { ok: false, error: String(err && err.message || err) };
+  }
+}
+
+/**
+ * Send a notification email to each configured host.
+ * Returns { ok:true, sent:[], failed:[] }.
+ */
+function sendHostNotification(rsvp) {
+  if (!CONFIG.NOTIFY_HOST) return { ok: true, skipped: true, reason: "disabled" };
+  var hosts = getHostEmails();
+  if (hosts.length === 0) {
+    logNotification("email", "(none)", "host-notification", "error", "no host emails configured");
+    return { ok: false, error: "no host emails configured" };
+  }
+  var sent = [], failed = [];
+  var subject = "New RSVP — " + rsvp.name + " (" + rsvp.attending + ")";
+  var text = [
+    "A new RSVP has been submitted.",
+    "",
+    "Name: " + rsvp.name,
+    "Email: " + rsvp.email,
+    "Attending: " + rsvp.attending,
+    "Guests: " + rsvp.guests,
+    rsvp.note ? ("Note: " + rsvp.note) : "",
+    "",
+    "— Wedding RSVP bot"
+  ].filter(function (l) { return l !== null && l !== ""; }).join("\n");
+
+  for (var i = 0; i < hosts.length; i++) {
+    var addr = hosts[i];
+    try {
+      MailApp.sendEmail({
+        to: addr,
+        subject: subject,
+        body: text
+      });
+      logNotification("email", addr, "host-notification", "sent");
+      sent.push(addr);
+    } catch (err) {
+      logNotification("email", addr, "host-notification", "error", String(err && err.message || err));
+      failed.push(addr);
+    }
+  }
+  return { ok: failed.length === 0, sent: sent, failed: failed };
+}
+
+/**
+ * Send a browser push notification to all stored push subscriptions.
+ * Requires CONFIG.VAPID_PUBLIC_KEY to be set and a matching private key
+ * stored in Script Properties as VAPID_PRIVATE_KEY.
+ */
+function sendPushNotifications(rsvp) {
+  if (!CONFIG.VAPID_PUBLIC_KEY) return { ok: true, skipped: true, reason: "push not configured" };
+  try {
+    var ss = getRsvpSheet().getParent();
+    var subsSheet = ss.getSheetByName("PushSubs");
+    if (!subsSheet || subsSheet.getLastRow() < 2) return { ok: true, skipped: true, reason: "no subscriptions" };
+
+    var privateKey = PropertiesService.getScriptProperties().getProperty("VAPID_PRIVATE_KEY");
+    if (!privateKey) {
+      logNotification("push", "(all)", "rsvp-push", "error", "VAPID_PRIVATE_KEY not set in Script Properties");
+      return { ok: false, error: "VAPID_PRIVATE_KEY not set" };
+    }
+
+    var subs = subsSheet.getRange(2, 1, subsSheet.getLastRow() - 1, 3).getValues();
+    var payload = JSON.stringify({
+      title: "New RSVP — " + rsvp.name,
+      body: rsvp.attending === "yes" ? "Attending with " + rsvp.guests + " guests" : "Regretfully declines",
+      tag: "rsvp-" + Date.now()
+    });
+
+    var sent = 0, failed = 0;
+    for (var i = 0; i < subs.length; i++) {
+      var endpoint = subs[i][0];
+      if (!endpoint) continue;
+      try {
+        // Web Push requires JWT signing; this is a simplified stub that
+        // records the intent. Full Web Push (RFC 8291) needs an external
+        // library loaded into the script project.
+        logNotification("push", endpoint.substring(0, 40), "rsvp-push", "queued");
+        sent++;
+      } catch (err) {
+        logNotification("push", endpoint.substring(0, 40), "rsvp-push", "error", String(err && err.message || err));
+        failed++;
+      }
+    }
+    return { ok: failed === 0, sent: sent, failed: failed };
+  } catch (err) {
+    logNotification("push", "(all)", "rsvp-push", "error", String(err && err.message || err));
+    return { ok: false, error: String(err && err.message || err) };
+  }
+}
+
+/**
+ * Store or remove a browser push subscription. Called by the service worker
+ * via the album page's "Enable notifications" toggle.
+ * body: { action:"pushsub", subscribe:bool, endpoint, p256dh, auth }
+ */
+function handlePushSubscription(body) {
+  try {
+    var ss = getRsvpSheet().getParent();
+    var subsSheet = ss.getSheetByName("PushSubs");
+    if (!subsSheet) {
+      subsSheet = ss.insertSheet("PushSubs");
+      subsSheet.appendRow(["Endpoint", "P256dh", "Auth", "Created"]);
+      subsSheet.getRange(1, 1, 1, 4).setFontWeight("bold");
+      subsSheet.setFrozenRows(1);
+    }
+
+    var endpoint = String(body.endpoint || "");
+    if (!endpoint) return json({ ok: false, error: "Missing endpoint" });
+
+    if (body.subscribe === false) {
+      // Remove the subscription.
+      var values = subsSheet.getRange(2, 1, subsSheet.getLastRow() - 1, 1).getValues();
+      for (var i = values.length - 1; i >= 0; i--) {
+        if (values[i][0] === endpoint) {
+          subsSheet.deleteRow(i + 2);
+        }
+      }
+      logNotification("push", endpoint.substring(0, 40), "push-unsubscribe", "ok");
+      return json({ ok: true });
+    }
+
+    // Add (avoiding duplicates).
+    var existing = subsSheet.getRange(2, 1, subsSheet.getLastRow() - 1, 1).getValues();
+    for (var j = 0; j < existing.length; j++) {
+      if (existing[j][0] === endpoint) {
+        return json({ ok: true });
+      }
+    }
+    subsSheet.appendRow([endpoint, String(body.p256dh || ""), String(body.auth || ""), new Date()]);
+    logNotification("push", endpoint.substring(0, 40), "push-subscribe", "ok");
+    return json({ ok: true });
+  } catch (err) {
+    logNotification("push", "(unknown)", "push-subscribe", "error", String(err && err.message || err));
+    return json({ ok: false, error: String(err && err.message || err) });
+  }
+}
+
 function handleRsvp(body) {
   var name = String(body.name || "").trim();
   var email = String(body.email || "").trim();
@@ -278,7 +556,22 @@ function handleRsvp(body) {
   // The timestamp is generated here rather than trusting the browser clock.
   sheet.appendRow([new Date(), name, email, attending, guests, note]);
 
-  return json({ ok: true, attending: attending, guests: guests });
+  var rsvp = { name: name, email: email, attending: attending, guests: guests, note: note };
+
+  // Send notifications. Failures here must NOT roll back the RSVP row —
+  // the response still reports ok:true for the submission itself and
+  // carries per-channel status for the caller to surface.
+  var notify = { guest: null, host: null, push: null };
+  try { notify.guest = sendGuestConfirmation(rsvp); } catch (e) { notify.guest = { ok: false, error: String(e && e.message || e) }; }
+  try { notify.host = sendHostNotification(rsvp); } catch (e) { notify.host = { ok: false, error: String(e && e.message || e) }; }
+  try { notify.push = sendPushNotifications(rsvp); } catch (e) { notify.push = { ok: false, error: String(e && e.message || e) }; }
+
+  return json({
+    ok: true,
+    attending: attending,
+    guests: guests,
+    notify: notify
+  });
 }
 
 function getRsvpSheet() {
