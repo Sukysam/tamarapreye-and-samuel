@@ -214,6 +214,25 @@
     <figure class="lb-figure"><span class="ph" id="lbArt" aria-hidden="true"></span><figcaption id="lbCaption"></figcaption></figure>
   </div>
 
+  <!-- First-visit guest tour -->
+  <div class="tour-shade" id="tourShade" hidden>
+    <section class="tour-card" id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourDescription">
+      <div class="tour-card-top">
+        <p class="tour-step" id="tourStep" aria-live="polite"></p>
+        <button class="tour-skip" id="tourSkip" type="button">Skip tour</button>
+      </div>
+      <div class="tour-progress" id="tourProgress" role="progressbar" aria-label="Tour progress" aria-valuemin="1" aria-valuemax="7" aria-valuenow="1">
+        <span class="tour-progress-fill" id="tourProgressFill"></span>
+      </div>
+      <h2 class="tour-title" id="tourTitle" tabindex="-1"></h2>
+      <p class="tour-description" id="tourDescription"></p>
+      <div class="tour-controls">
+        <button class="tour-back" id="tourBack" type="button">Back</button>
+        <button class="tour-next" id="tourNext" type="button">Next</button>
+      </div>
+    </section>
+  </div>
+
   <!-- Optional, git-ignored local overrides (real endpoint + access codes). -->
   <script src="config.local.js"></script>
 <script src="script.js"></script>

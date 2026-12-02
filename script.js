@@ -52,6 +52,16 @@
   var lbArt = $("lbArt");
   var lbCaption = $("lbCaption");
   var lbClose = $("lbClose");
+  var tourShade = $("tourShade");
+  var tourCard = $("tourCard");
+  var tourStepLabel = $("tourStep");
+  var tourTitle = $("tourTitle");
+  var tourDescription = $("tourDescription");
+  var tourProgress = $("tourProgress");
+  var tourProgressFill = $("tourProgressFill");
+  var tourSkip = $("tourSkip");
+  var tourBack = $("tourBack");
+  var tourNext = $("tourNext");
 
   /* ---------------- Directions deep-link ---------------- */
   if (directions) {
@@ -89,8 +99,213 @@
         gate.setAttribute("aria-hidden", "true");
         document.body.classList.remove("locked");
         startMusic();
+        startGuestTour();
       }, reduceMotion ? 0 : 900);
     });
+  }
+
+  /* ---------------- First-visit guest tour ---------------- */
+  var TOUR_STORAGE_KEY = "wedding-guest-tour-v1";
+  var tourSteps = [
+    {
+      target: ".countdown",
+      title: "Your celebration countdown",
+      description: "See how long remains until the wedding. Scroll down the invitation to explore the rest of the page."
+    },
+    {
+      target: "#story .h2",
+      title: "How our story began",
+      description: "The timeline shares a few milestones from our journey together."
+    },
+    {
+      target: "#galleryGrid .shot:first-child",
+      title: "A glimpse of us",
+      description: "Browse our favourite moments. Select any photo to view it larger."
+    },
+    {
+      target: ".grid-3 .card:first-child",
+      title: "The order of the day",
+      description: "Find ceremony and reception times, plus a note about the suggested attire."
+    },
+    {
+      target: "#directions",
+      title: "Find the venue",
+      description: "View the venue details and use Get Directions to open a map."
+    },
+    {
+      target: "#rsvpSection .h2",
+      title: "Please RSVP",
+      description: "Let us know whether you can join us, and send a message for the couple."
+    },
+    {
+      target: "#gallery a.btn",
+      title: "Share and view photos",
+      description: "Visit the shared album to add your own pictures and see moments from the celebration."
+    }
+  ];
+  var tourIndex = 0;
+  var tourActive = false;
+  var tourMoveTimer = null;
+  var tourMoveId = 0;
+  var tourPositionFrame = null;
+  var tourAriaStates = [];
+
+  function tourWasSeen() {
+    try { return localStorage.getItem(TOUR_STORAGE_KEY) === "done"; }
+    catch (_) { return false; }
+  }
+  function rememberTourChoice() {
+    try { localStorage.setItem(TOUR_STORAGE_KEY, "done"); }
+    catch (_) { /* Storage may be unavailable in private browsing. */ }
+  }
+  function startGuestTour() {
+    if (!tourShade || tourWasSeen()) return;
+    tourActive = true;
+    tourAriaStates = [document.querySelector("main"), document.querySelector("footer"), musicBtn]
+      .filter(Boolean)
+      .map(function (element) {
+        var previous = element.getAttribute("aria-hidden");
+        element.setAttribute("aria-hidden", "true");
+        return { element: element, previous: previous };
+      });
+    tourShade.hidden = false;
+    document.body.classList.add("tour-active");
+    showTourStep(0, true);
+  }
+  function showTourStep(index, initial) {
+    if (!tourActive) return;
+    tourIndex = index;
+    var step = tourSteps[tourIndex];
+    var target = document.querySelector(step.target);
+    if (!target) {
+      finishTour();
+      return;
+    }
+
+    tourStepLabel.textContent = "Step " + (tourIndex + 1) + " of " + tourSteps.length;
+    tourTitle.textContent = step.title;
+    tourDescription.textContent = step.description;
+    tourProgress.setAttribute("aria-valuemax", String(tourSteps.length));
+    tourProgress.setAttribute("aria-valuenow", String(tourIndex + 1));
+    tourProgressFill.style.width = ((tourIndex + 1) / tourSteps.length * 100) + "%";
+    tourBack.hidden = tourIndex === 0;
+    tourNext.textContent = tourIndex === tourSteps.length - 1 ? "Finish tour" : "Next";
+
+    var moveId = ++tourMoveId;
+    if (tourMoveTimer) window.clearTimeout(tourMoveTimer);
+    target.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "center"
+    });
+    tourMoveTimer = window.setTimeout(function () {
+      if (!tourActive || moveId !== tourMoveId) return;
+      positionTour(target);
+      if (initial) tourTitle.focus({ preventScroll: true });
+    }, reduceMotion ? 0 : 450);
+  }
+  function positionTour(target) {
+    var rect = target.getBoundingClientRect();
+    var pad = 8;
+    tourShade.style.setProperty("--spot-left", Math.max(0, rect.left - pad) + "px");
+    tourShade.style.setProperty("--spot-top", Math.max(0, rect.top - pad) + "px");
+    tourShade.style.setProperty("--spot-width", Math.min(window.innerWidth, rect.width + pad * 2) + "px");
+    tourShade.style.setProperty("--spot-height", Math.min(window.innerHeight, rect.height + pad * 2) + "px");
+
+    if (window.innerWidth > 640) {
+      tourCard.style.transform = "none";
+      var cardRect = tourCard.getBoundingClientRect();
+      var left = Math.max(16, Math.min(
+        rect.left + rect.width / 2 - cardRect.width / 2,
+        window.innerWidth - cardRect.width - 16
+      ));
+      var below = rect.bottom + 20;
+      var top = below + cardRect.height <= window.innerHeight - 16
+        ? below
+        : rect.top - cardRect.height - 20;
+      top = Math.max(16, Math.min(top, window.innerHeight - cardRect.height - 16));
+      tourShade.style.setProperty("--card-left", left + "px");
+      tourShade.style.setProperty("--card-top", top + "px");
+    }
+  }
+  function finishTour() {
+    if (!tourActive) return;
+    rememberTourChoice();
+    tourActive = false;
+    tourMoveId++;
+    if (tourMoveTimer) window.clearTimeout(tourMoveTimer);
+    if (tourPositionFrame) window.cancelAnimationFrame(tourPositionFrame);
+    tourShade.hidden = true;
+    document.body.classList.remove("tour-active");
+    tourAriaStates.forEach(function (state) {
+      if (state.previous === null) state.element.removeAttribute("aria-hidden");
+      else state.element.setAttribute("aria-hidden", state.previous);
+    });
+    tourAriaStates = [];
+    tourShade.style.removeProperty("--spot-left");
+    tourShade.style.removeProperty("--spot-top");
+    tourShade.style.removeProperty("--spot-width");
+    tourShade.style.removeProperty("--spot-height");
+    tourShade.style.removeProperty("--card-left");
+    tourShade.style.removeProperty("--card-top");
+    var firstHeading = document.querySelector("#top h1");
+    if (firstHeading) {
+      firstHeading.setAttribute("tabindex", "-1");
+      firstHeading.focus({ preventScroll: true });
+    }
+  }
+  if (tourSkip) tourSkip.addEventListener("click", finishTour);
+  if (tourBack) {
+    tourBack.addEventListener("click", function () {
+      if (tourIndex > 0) showTourStep(tourIndex - 1, false);
+    });
+  }
+  if (tourNext) {
+    tourNext.addEventListener("click", function () {
+      if (tourIndex === tourSteps.length - 1) finishTour();
+      else showTourStep(tourIndex + 1, false);
+    });
+  }
+  if (tourShade) {
+    document.addEventListener("keydown", function (event) {
+      if (!tourActive) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        finishTour();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      var buttons = Array.prototype.slice.call(
+        tourCard.querySelectorAll("button:not([disabled]):not([hidden])")
+      );
+      if (!buttons.length) return;
+      var first = buttons[0];
+      var last = buttons[buttons.length - 1];
+      if (!tourCard.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+    window.addEventListener("resize", function () {
+      if (tourActive) {
+        var target = document.querySelector(tourSteps[tourIndex].target);
+        if (target) positionTour(target);
+      }
+    });
+    window.addEventListener("scroll", function () {
+      if (!tourActive || tourPositionFrame) return;
+      tourPositionFrame = window.requestAnimationFrame(function () {
+        tourPositionFrame = null;
+        if (!tourActive) return;
+        var target = document.querySelector(tourSteps[tourIndex].target);
+        if (target) positionTour(target);
+      });
+    }, { passive: true });
   }
 
   /* ---------------- Ambient music ---------------- */

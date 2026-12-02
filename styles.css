@@ -175,6 +175,45 @@ section{padding:clamp(4.5rem,10vw,8.5rem) 0}
 .lb-close{position:absolute;top:1rem;right:1.2rem;width:48px;height:48px;border-radius:50%;border:1px solid rgba(200,107,138,.5);background:rgba(74,14,31,.72);color:var(--pink);font-size:1.6rem;line-height:1;cursor:pointer}
 .lb-close:focus-visible{outline:2px solid var(--pink)}
 
+/* ---------- Guest quick tour ---------- */
+.tour-shade{position:fixed;inset:0;z-index:80;pointer-events:auto}
+.tour-shade[hidden]{display:none}
+.tour-shade::before{
+  content:"";position:fixed;left:var(--spot-left,50%);top:var(--spot-top,50%);
+  width:var(--spot-width,1px);height:var(--spot-height,1px);
+  border:2px solid var(--pink);border-radius:12px;
+  box-shadow:0 0 0 100vmax rgba(24,5,12,.78);
+  pointer-events:none;
+}
+.tour-card{
+  position:fixed;left:var(--card-left,50%);top:var(--card-top,50%);
+  width:min(390px,calc(100vw - 2rem));max-height:min(72vh,560px);overflow:auto;
+  padding:1.25rem 1.4rem 1.35rem;border:1px solid rgba(200,107,138,.62);
+  border-radius:14px;background:linear-gradient(160deg,#5A1226,#310A14);
+  box-shadow:0 24px 70px rgba(0,0,0,.55);color:var(--cream);
+  transform:translate(-50%,-50%);animation:tour-enter .3s var(--ease);
+}
+.tour-card:focus{outline:none}
+.tour-card-top{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.tour-step{margin:0;color:var(--pink-soft);font: .68rem var(--font-display);letter-spacing:.16em;text-transform:uppercase}
+.tour-skip,.tour-back,.tour-next{
+  min-height:44px;border-radius:999px;padding:.65rem 1rem;cursor:pointer;
+  font: .72rem var(--font-display);letter-spacing:.11em;text-transform:uppercase;
+}
+.tour-skip,.tour-back{color:var(--pink-soft);background:transparent;border:1px solid rgba(200,107,138,.5)}
+.tour-skip{white-space:nowrap}
+.tour-next{color:#3E0A18;background:linear-gradient(180deg,var(--pink),var(--rose));border:1px solid transparent}
+.tour-skip:hover,.tour-back:hover{background:rgba(200,107,138,.16)}
+.tour-next:hover{filter:brightness(1.08)}
+.tour-skip:focus-visible,.tour-back:focus-visible,.tour-next:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+.tour-progress{height:4px;margin:1rem 0 1.2rem;border-radius:4px;background:rgba(243,199,211,.18);overflow:hidden}
+.tour-progress-fill{display:block;width:14.2857%;height:100%;border-radius:inherit;background:var(--pink);transition:width .25s var(--ease)}
+.tour-title{color:var(--ivory);font-size:clamp(1.3rem,4vw,1.65rem);line-height:1.25}
+.tour-description{margin:.6rem 0 1.1rem;color:var(--pink-soft);font-size:1rem;line-height:1.5}
+.tour-controls{display:flex;justify-content:space-between;align-items:center;gap:.75rem}
+.tour-back[hidden]{visibility:hidden}
+@keyframes tour-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
 /* ---------- Cards ---------- */
 .grid-3{display:grid;gap:clamp(1rem,3vw,1.8rem);grid-template-columns:repeat(3,1fr);margin-top:2.6rem}
 .card{text-align:center;padding:2.2rem 1.6rem;border-radius:8px;background:linear-gradient(180deg,rgba(253,248,246,.07),rgba(253,248,246,.02));border:1px solid rgba(200,107,138,.3);position:relative;transition:transform .5s var(--ease), border-color .5s var(--ease)}
@@ -226,6 +265,15 @@ footer .small{opacity:.6;font-size:.75rem;letter-spacing:.16em;text-transform:up
   .gallery{grid-template-columns:1fr}
   .hero .frame{padding:2rem 1.2rem}
   .music{right:.8rem;bottom:.8rem}
+}
+@media (max-width:640px){
+  .tour-card{left:1rem!important;right:1rem;top:auto!important;bottom:max(1rem,env(safe-area-inset-bottom));width:auto;max-height:min(58vh,460px);padding:1rem 1.1rem;transform:none}
+  .tour-description{font-size:.95rem}
+}
+@media (max-width:640px) and (max-height:480px){
+  .tour-card{max-height:calc(100vh - 2rem);padding:.65rem .9rem}
+  .tour-progress{margin:.55rem 0 .7rem}
+  .tour-description{margin:.4rem 0 .65rem;font-size:.88rem}
 }
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
