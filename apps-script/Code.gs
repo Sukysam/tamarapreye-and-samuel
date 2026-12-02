@@ -465,15 +465,13 @@ function buildGuestEmail(rsvp) {
   var verificationHtml = "";
   if (hasCode) {
     verificationHtml =
-      '<div style="margin:28px 0;padding:22px;border:2px dashed #b03060;border-radius:14px;text-align:center;background:#fff8fa">' +
-        '<p style="font-size:13px;letter-spacing:2px;color:#999;margin:0 0 10px;text-transform:uppercase">Your Entry Pass</p>' +
-        // QR image is embedded inline via cid: (see sendGuestConfirmation); if
-        // the embed failed, this falls back to the external URL so it still shows.
-        '<img src="cid:entry-qr" alt="Entry QR code" width="220" height="220" style="display:block;margin:0 auto 14px;border:0" onerror="this.onerror=null;this.src=\'' + qrUrl + '\'" />' +
-        '<p style="font-family:monospace;font-size:24px;letter-spacing:4px;color:#b03060;margin:10px 0 6px;font-weight:bold">' + rsvp.code + '</p>' +
-        '<p style="font-size:13px;color:#666;margin:0 0 12px">Bring this email to the venue — show the QR code or code above at the entrance.</p>' +
-        '<a href="' + verifyLink + '" style="color:#b03060;text-decoration:underline;font-size:13px">Open verification page →</a>' +
-        '<p style="font-size:11px;color:#999;margin:12px 0 0">This code is unique to you and may be used only once.</p>' +
+      '<div style="margin:28px 0;padding:24px;border:1px solid #e8d5dc;border-radius:12px;text-align:center;background:#fff8fa">' +
+        '<p style="font-size:12px;letter-spacing:2px;color:#999;margin:0 0 12px;text-transform:uppercase">Your Entry Pass</p>' +
+        // QR image embedded inline via cid:; falls back to external URL if embed failed.
+        '<img src="cid:entry-qr" alt="Entry QR code" width="180" height="180" style="display:block;margin:0 auto 14px;border:0" onerror="this.onerror=null;this.src=\'' + qrUrl + '\'" />' +
+        '<p style="font-family:monospace;font-size:22px;letter-spacing:4px;color:#b03060;margin:8px 0 8px;font-weight:bold">' + rsvp.code + '</p>' +
+        '<p style="font-size:13px;color:#555;margin:0 0 10px">Show this email at the entrance — our team will scan the QR code.</p>' +
+        '<p style="font-size:12px;color:#999;margin:0">Code is for you only, valid once.</p>' +
       '</div>';
   }
 
@@ -513,23 +511,33 @@ function sendGuestConfirmation(rsvp) {
     };
     if (replyTo) msg.replyTo = replyTo;
 
-    // Embed the QR code as an inline attachment so the email has no external
-    // image references (a common spam trigger). Falls back to external URL if
-    // the fetch fails — the <img onerror> in the HTML handles that case.
+    // Embed the QR code as an inline attachment. If the external QR API fails,
+    // we still send the email (the code + verify link are in the text).
+    var qrEmbedded = false;
+    var qrError = "";
     if (body.hasCode && body.qrUrl) {
       try {
-        var qrBlob = UrlFetchApp.fetch(body.qrUrl).getBlob().setName("entry-qr.png");
+        var qrBlob = UrlFetchApp.fetch(body.qrUrl, { muteHttpExceptions: true })
+          .getBlob()
+          .setName("entry-qr.png")
+          .setContentType("image/png");
         msg.inlineImages = { "entry-qr": qrBlob };
+        qrEmbedded = true;
       } catch (e) {
-        console.warn("[notify] QR embed failed, falling back to external URL: " + e);
+        qrError = String(e && e.message || e);
+        console.warn("[notify] QR embed failed, falling back to external URL: " + qrError);
       }
     }
 
     MailApp.sendEmail(msg);
     var quota = 0;
     try { quota = MailApp.getRemainingDailyQuota(); } catch (_) {}
-    logNotification("email", rsvp.email, "guest-confirmation", "sent", "remaining quota: " + quota + (msg.inlineImages ? ", qr: inline" : ", qr: external"));
-    return { ok: true };
+    logNotification("email", rsvp.email, "guest-confirmation", "sent",
+      "remaining quota: " + quota +
+      ", hasCode: " + body.hasCode +
+      ", qr: " + (qrEmbedded ? "inline" : "external") +
+      (qrError ? ", qrError: " + qrError : ""));
+    return { ok: true, hasCode: body.hasCode, qrEmbedded: qrEmbedded, qrError: qrError };
   } catch (err) {
     logNotification("email", rsvp.email, "guest-confirmation", "error", String(err && err.message || err));
     return { ok: false, error: String(err && err.message || err) };
