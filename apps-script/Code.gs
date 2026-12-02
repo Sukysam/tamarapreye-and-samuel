@@ -709,10 +709,12 @@ function handleRsvp(body) {
   // The timestamp is generated here rather than trusting the browser clock.
   var codeCreated = new Date();
   var verif = { code: "", hash: "" };
+  var verifError = "";
   try {
     verif = generateVerificationCode(sheet);
   } catch (err) {
-    console.warn("[verify] code generation failed: " + err);
+    verifError = String(err && err.message || err);
+    console.warn("[verify] code generation failed: " + verifError);
   }
   sheet.appendRow([new Date(), name, email, attending, guests, note, verif.hash, false, "", codeCreated]);
 
@@ -730,6 +732,7 @@ function handleRsvp(body) {
     ok: true,
     attending: attending,
     guests: guests,
+    verify: { codeIssued: !!verif.code, error: verifError },
     notify: notify
   });
 }
