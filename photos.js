@@ -106,6 +106,21 @@
     setTimeout(function () { t.remove(); }, ms || 4200);
   }
 
+  // Translate raw server errors into friendly, actionable messages.
+  // Common case: the Apps Script still has the placeholder folder ID.
+  function friendlyUploadError(msg) {
+    var s = String(msg || "");
+    if (/PASTE_GOOGLE_DRIVE_FOLDER_URL_OR_ID|not set up yet|does not contain a valid Drive folder ID|looks like placeholder text/i.test(s)) {
+      return "The photo album backend isn't set up yet. The host must open the Apps Script editor, set CONFIG.FOLDER to the real Google Drive folder URL or ID, and deploy a new version.";
+    }
+    if (/Cannot access the Drive folder/i.test(s)) {
+      return "Can't access the Drive folder. The host should check that the folder exists and the deploying account has permission.";
+    }
+    if (/exceeds/i.test(s) && /MB/i.test(s)) return s; // size limit — keep as-is
+    if (/Unsupported file type/i.test(s)) return "This file type isn't allowed. Use JPG, PNG, WEBP, GIF or HEIC.";
+    return s;
+  }
+
   /* ============================================================
      Settings
      ============================================================ */
@@ -522,8 +537,9 @@
         render();
         toast("Uploaded “" + title + "”", "ok");
       }).catch(function (err) {
-        setRowState(row, "err", "Failed — " + err.message, true);
-        toast("Upload failed: " + err.message, "err");
+        var msg = friendlyUploadError(err.message);
+        setRowState(row, "err", "Failed — " + msg, true);
+        toast("Upload failed: " + msg, "err", 7000);
       });
       return;
     }
@@ -551,8 +567,9 @@
         toast("Uploaded “" + title + "”", "ok");
       });
     }).catch(function (err) {
-      setRowState(row, "err", "Failed — " + err.message, true);
-      toast("Upload failed: " + err.message, "err");
+      var msg = friendlyUploadError(err.message);
+      setRowState(row, "err", "Failed — " + msg, true);
+      toast("Upload failed: " + msg, "err", 7000);
     });
   }
 
@@ -744,9 +761,17 @@
     CONFIG.driveEndpoint = el.endpointInput.value.trim() || CONFIG.driveEndpoint;
     if (!CONFIG.driveEndpoint) { CONFIG.driveEndpoint = saved; toast("Add the Web App URL first", "err"); return; }
     toast("Testing connection…", "", 1500);
-    api("ping").then(function (d) { toast(d.message || "Connection OK", "ok"); })
-      .catch(function (err) { toast("Connection failed: " + err.message, "err"); })
-      .finally(function () { CONFIG.driveEndpoint = saved || CONFIG.driveEndpoint; });
+    api("ping").then(function (d) {
+      if (d.folderConfigured === false) {
+        // The script is live but the Drive folder is not set up.
+        toast("Endpoint live, but Drive folder not set up. " +
+          "Set CONFIG.FOLDER in Apps Script and deploy a new version.", "err", 8000);
+      } else {
+        toast(d.message || "Connection OK", "ok");
+      }
+    }).catch(function (err) {
+      toast("Connection failed: " + err.message, "err");
+    }).finally(function () { CONFIG.driveEndpoint = saved || CONFIG.driveEndpoint; });
   });
   el.saveSettings.addEventListener("click", function () {
     var mb = parseInt(el.maxSizeInput.value, 10);

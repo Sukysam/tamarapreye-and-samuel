@@ -95,7 +95,20 @@ var CONFIG = {
 
 function doGet(e) {
   var action = (e && e.parameter && e.parameter.action) || "ping";
-  if (action === "ping") return json({ ok: true, message: "Album endpoint is live" });
+  if (action === "ping") {
+    // Validate the folder config too so setup problems are caught before
+    // anyone tries to upload (the previous ping only said "live").
+    var info = { ok: true, message: "Album endpoint is live", folderConfigured: false };
+    try {
+      var folder = getFolder();
+      info.folderConfigured = true;
+      info.folderName = folder.getName();
+      info.message = "Album endpoint is live and connected to Drive";
+    } catch (err) {
+      info.folderError = String((err && err.message) || err);
+    }
+    return json(info);
+  }
   if (action === "push-config") {
     return json({ ok: true, vapidPublicKey: CONFIG.VAPID_PUBLIC_KEY || "", enabled: !!CONFIG.VAPID_PUBLIC_KEY });
   }
@@ -111,7 +124,19 @@ function doPost(e) {
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     switch (body.action) {
-      case "ping":     return json({ ok: true, message: "Album endpoint is live" });
+      case "ping": {
+        // Validate the folder config so setup problems surface early.
+        var info = { ok: true, message: "Album endpoint is live", folderConfigured: false };
+        try {
+          var f = getFolder();
+          info.folderConfigured = true;
+          info.folderName = f.getName();
+          info.message = "Album endpoint is live and connected to Drive";
+        } catch (err) {
+          info.folderError = String((err && err.message) || err);
+        }
+        return json(info);
+      }
       case "auth":     return handleAuth(body);
       case "list":     return handleList(body);
       case "upload":   return handleUpload(body);
@@ -145,9 +170,42 @@ function roleFor(code) {
 }
 
 function getFolder() {
-  var m = String(CONFIG.FOLDER).match(/[-\w]{25,}/); // extract the 25+ char folder id
-  if (!m) throw new Error("Set CONFIG.FOLDER to your Drive folder URL or ID");
-  return DriveApp.getFolderById(m[0]);
+  var raw = String(CONFIG.FOLDER || "").trim();
+  // Reject the setup placeholder explicitly so the user gets a clear,
+  // actionable message instead of a cryptic Drive API error.
+  if (!raw || /PASTE_GOOGLE_DRIVE_FOLDER_URL_OR_ID/i.test(raw)) {
+    throw new Error(
+      "The photo album is not set up yet. Open the Apps Script editor, " +
+      "set CONFIG.FOLDER to your Google Drive folder URL or ID, " +
+      "then deploy a new version."
+    );
+  }
+  var m = raw.match(/[-\w]{25,}/); // extract the 25+ char folder id
+  if (!m) {
+    throw new Error(
+      "CONFIG.FOLDER does not contain a valid Drive folder ID. " +
+      "Paste the folder URL (https://drive.google.com/drive/folders/XXXX) " +
+      "or the bare folder ID."
+    );
+  }
+  var id = m[0];
+  // Real Drive folder IDs are 28–33 chars and never contain uppercase-only
+  // placeholder words. This catches leftover template text.
+  if (id.length < 25 || /^[A-Z_]+$/.test(id)) {
+    throw new Error(
+      "CONFIG.FOLDER looks like placeholder text (" + id + "). " +
+      "Set it to your real Google Drive folder URL or ID."
+    );
+  }
+  try {
+    return DriveApp.getFolderById(id);
+  } catch (err) {
+    throw new Error(
+      "Cannot access the Drive folder (" + id + "). Make sure the folder " +
+      "exists and the account that deployed this web app has access to it. " +
+      "Original error: " + String((err && err.message) || err)
+    );
+  }
 }
 
 function handleAuth(body) {
