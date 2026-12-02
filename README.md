@@ -176,17 +176,17 @@ their confirmation email: a scannable QR code and a plaintext code
 ### How it works
 
 1. **Code generation** — immediately after an RSVP, the script generates a
-   cryptographically random 12-character code (`Utilities.getRandomBytes`,
-   ~59 bits of entropy) from an unambiguous alphabet (no `0/O/1/I/L`). Only
+   unique 12-character code from an unambiguous alphabet (no `0/O/1/I/L`). Only
    the **SHA-256 hash** is stored in the RSVPs sheet; the plaintext code is
    sent only to the guest and never persisted.
 2. **Email delivery** — the guest's confirmation email includes a QR image
    (encoding the verification link), the plaintext code, entry instructions,
    and a "Verify online" link. Guests who decline receive no code.
 3. **On-site verification** — staff open [`verify.html`](verify.html), enter
-   the host access code, then either scan the guest's QR with the device
-   camera (uses the browser's `BarcodeDetector` API) or type the code
-   manually.
+   the host access code, then scan the guest's QR with the device camera or
+   type the printed code manually. The scanner uses the native
+   `BarcodeDetector` where available and a `jsQR` fallback (loaded from a
+   CDN) in other modern browsers. Camera access requires HTTPS (or localhost).
 4. **Validation** — the `action:"verify"` endpoint hashes the input and
    looks it up in the RSVPs sheet (single `getValues()` call, well under 2s).
    Outcome is one of:
@@ -201,12 +201,34 @@ their confirmation email: a scannable QR code and a plaintext code
 
 ### Staff verification page
 
-[`verify.html`](verify.html) is self-contained:
+[`verify.html`](verify.html) and [`verify.js`](verify.js) provide:
 - Host-access-code gate (uses the same `HOST_CODE`).
-- Camera QR scanner with on-screen viewfinder + manual entry fallback.
+- Responsive live camera preview, scanning frame, and manual-entry fallback.
+- Camera permission, unsupported-device, decoder, and 90-second timeout
+  messaging. The camera stream is stopped as soon as a pass is detected.
+- QR payload filtering: accept only the expected entry-code alphabet/format,
+  or a code link to this exact verification page. The server still checks the
+  code hash, expiry, and single-use status before admitting anyone.
+- Audio/haptic result feedback where supported, plus live scanning guidance.
 - Colour-coded result panels: green (admitted), amber (already checked in),
   red (invalid / expired).
 - Live counters for admitted / duplicate / invalid attempts.
+
+### Camera test checklist
+
+Before the event, test on the actual staff phones and laptops over the deployed
+HTTPS page. For each device, try a printed QR at roughly 10 cm, 20 cm, and
+35 cm in bright indoor light, dim venue light, and backlight. Repeat with
+small (2 cm), medium (4 cm), and large (7 cm) printed QR codes; keep the
+quiet-zone margin around each QR intact. Confirm valid passes verify once,
+unrelated QR codes are rejected without leaving scan mode, and duplicate,
+invalid, expired, and unreadable codes show clear feedback.
+
+Also deny camera permission, test with no camera/another app using the camera,
+and leave scanning idle until its 90-second timeout. In each case, verify the
+manual code entry remains available. Repeat the browser checks on iOS Safari,
+Android Chrome, and a desktop browser; physical lighting, size, and distance
+results depend on the actual device camera and print quality.
 
 ### Configuration
 

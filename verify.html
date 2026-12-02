@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#fdf6f0">
 <title>Entry Verification — TamaraPreye & Samuel</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <style>
@@ -13,71 +14,81 @@
     --ivory: #fdf6f0;
     --ink: #2b1a21;
     --ok: #1f7a3a;
-    --warn: #b57b00;
-    --err: #b00020;
+    --warn: #9b6500;
+    --err: #a82035;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; }
   body {
-    font-family: Georgia, "Times New Roman", serif;
-    background: var(--ivory);
-    color: var(--ink);
-    min-height: 100vh;
-    padding: 16px;
+    margin: 0; min-height: 100vh; padding: max(20px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+    font-family: Georgia, "Times New Roman", serif; color: var(--ink);
+    background: radial-gradient(ellipse at top, #fffaf7 0, var(--ivory) 62%);
   }
-  .wrap { max-width: 560px; margin: 0 auto; }
-  header { text-align: center; padding: 20px 0 12px; border-bottom: 1px solid var(--rose); margin-bottom: 20px; }
-  header h1 { font-size: 1.4rem; color: var(--burgundy); letter-spacing: 2px; }
-  header p { color: var(--pink); font-size: 0.85rem; margin-top: 4px; }
-
-  /* Auth */
-  .card {
-    background: #fff; border: 1px solid var(--rose); border-radius: 12px;
-    padding: 20px; box-shadow: 0 4px 16px rgba(107,29,58,.08); margin-bottom: 16px;
-  }
-  label { display: block; font-size: 0.85rem; color: var(--burgundy); margin-bottom: 6px; font-weight: bold; }
+  button, input { font: inherit; }
+  .wrap { width: min(100%, 760px); margin: 0 auto; }
+  header { text-align: center; padding: 28px 0 20px; border-bottom: 1px solid var(--rose); margin-bottom: 24px; }
+  header h1 { color: var(--burgundy); font-size: clamp(1.45rem, 4vw, 2.2rem); letter-spacing: .08em; line-height: 1.12; }
+  header p { color: var(--pink); font-size: 1rem; margin: 8px 0 0; }
+  .card { background: #fff; border: 1px solid var(--rose); border-radius: 18px; padding: clamp(20px, 4vw, 34px); box-shadow: 0 12px 34px rgba(107,29,58,.08); margin-bottom: 18px; }
+  label { display: block; font-size: 1rem; color: var(--burgundy); margin-bottom: 8px; font-weight: bold; }
   input[type="text"], input[type="password"] {
-    width: 100%; padding: 12px 14px; border: 1px solid var(--rose); border-radius: 8px;
-    font-size: 1rem; font-family: inherit; background: var(--ivory);
+    width: 100%; min-width: 0; min-height: 52px; padding: 13px 15px;
+    border: 1px solid var(--rose); border-radius: 12px; font-size: 1rem; background: var(--ivory); color: var(--ink);
   }
-  input[type="text"]:focus, input[type="password"]:focus { outline: 2px solid var(--pink); border-color: var(--pink); }
-  button {
-    padding: 12px 20px; border: none; border-radius: 8px; font-size: 1rem;
-    font-family: inherit; cursor: pointer; font-weight: bold; letter-spacing: 0.5px;
-  }
+  input:focus-visible, button:focus-visible { outline: 3px solid var(--pink); outline-offset: 3px; }
+  button { min-height: 48px; padding: 12px 20px; border: 0; border-radius: 12px; font-size: 1rem; cursor: pointer; font-weight: bold; letter-spacing: .02em; touch-action: manipulation; }
+  button:disabled { cursor: wait; opacity: .65; }
   .btn-primary { background: var(--burgundy); color: var(--ivory); width: 100%; }
   .btn-primary:hover { background: var(--pink); }
   .btn-ghost { background: transparent; color: var(--pink); border: 1px solid var(--pink); }
-  .row { display: flex; gap: 10px; align-items: center; }
+  .row { display: flex; gap: 10px; align-items: stretch; }
   .row input { flex: 1; }
-
-  /* Scanner */
-  #scannerWrap { display: none; margin: 12px 0; text-align: center; }
-  #scannerWrap video { width: 100%; max-width: 360px; border-radius: 12px; background: #000; }
-  #scannerOverlay {
-    position: relative; display: inline-block;
-  }
-  #scannerOverlay::after {
-    content: ""; position: absolute; inset: 20%;
-    border: 3px solid var(--pink); border-radius: 12px;
-    box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none;
-  }
-
-  /* Result panel */
-  #result { display: none; padding: 20px; border-radius: 12px; text-align: center; margin-top: 16px; }
-  #result.valid { background: #e8f5ec; border: 2px solid var(--ok); }
-  #result.duplicate { background: #fff7e6; border: 2px solid var(--warn); }
-  #result.invalid, #result.expired { background: #fdecea; border: 2px solid var(--err); }
-  #result .icon { font-size: 3rem; margin-bottom: 8px; }
-  #result h2 { font-size: 1.3rem; margin-bottom: 6px; }
-  #result .name { font-size: 1.5rem; font-weight: bold; color: var(--burgundy); margin: 8px 0; }
-  #result .meta { font-size: 0.95rem; color: #555; }
-  #result .err { color: var(--err); font-size: 0.95rem; }
-
-  .stats { display: flex; justify-content: space-around; padding: 12px; background: #fff; border-radius: 10px; margin-bottom: 16px; font-size: 0.9rem; }
+  .row .btn-primary { width: auto; flex: 0 0 auto; }
+  .hint { color: #746970; text-align: center; margin: 10px 0 0; line-height: 1.45; }
+  .intro { margin-bottom: 18px; }
+  .intro h2 { color: var(--burgundy); font-size: 1.35rem; margin-bottom: 6px; }
+  .intro p { color: #62545a; line-height: 1.5; }
+  .scan-permission { background: #fff8fa; border: 1px solid #f0d5df; border-radius: 12px; padding: 14px 16px; margin: 14px 0; color: #5e4a52; line-height: 1.45; }
+  .scan-permission strong { color: var(--burgundy); }
+  #scannerWrap { display: none; margin: 18px 0 0; text-align: center; }
+  #scannerWrap.open { display: block; }
+  #scannerStage { position: relative; width: min(100%, 520px); margin: 0 auto; overflow: hidden; border-radius: 16px; background: #171216; aspect-ratio: 4 / 3; }
+  #scannerVideo { display: block; width: 100%; height: 100%; object-fit: cover; }
+  #scannerOverlay { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  #scannerOverlay::before { content: ""; width: min(68vw, 280px); aspect-ratio: 1; border: 3px solid #ffd9e5; border-radius: 18px; box-shadow: 0 0 0 999px rgba(0,0,0,.38); }
+  #scanStatus { position: absolute; left: 12px; right: 12px; bottom: 12px; color: white; font: 600 .9rem/1.35 system-ui, sans-serif; text-shadow: 0 1px 3px #000; }
+  #scanStatus.error { color: #ffdce3; }
+  #scanStatus.success { color: #dcffe7; }
+  .scanner-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .stats { display: flex; justify-content: space-around; gap: 8px; padding: 14px; background: #fff; border: 1px solid #f2e3e8; border-radius: 14px; margin-bottom: 18px; font-size: .9rem; }
   .stat { text-align: center; }
   .stat b { display: block; font-size: 1.4rem; color: var(--burgundy); }
-  .hint { font-size: 0.78rem; color: #999; text-align: center; margin-top: 8px; }
+  #result { display: none; padding: 22px; border-radius: 14px; text-align: center; margin-top: 16px; }
+  #result.valid { background: #e8f5ec; border: 2px solid var(--ok); }
+  #result.duplicate { background: #fff7e6; border: 2px solid var(--warn); }
+  #result.invalid, #result.expired, #result.error { background: #fdecea; border: 2px solid var(--err); }
+  #result .icon { font-size: 2.7rem; margin-bottom: 6px; }
+  #result h2 { font-size: 1.3rem; margin-bottom: 6px; }
+  #result .name { font-size: 1.35rem; font-weight: bold; color: var(--burgundy); margin: 8px 0; }
+  #result .meta { font-size: .95rem; color: #555; }
+  #result .err { color: var(--err); font-size: .95rem; margin-top: 6px; }
   .hidden { display: none !important; }
+  @media (min-width: 700px) {
+    body { padding-top: 40px; }
+    header { margin-bottom: 30px; }
+    .verify-card { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 28px; align-items: start; }
+    .scan-column { min-width: 0; }
+    .scan-permission { margin-top: 0; }
+  }
+  @media (max-width: 420px) {
+    body { padding-inline: 12px; }
+    .row { flex-direction: column; }
+    .row .btn-primary { width: 100%; }
+    #scannerStage { aspect-ratio: 1 / 1; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #scannerWrap.open #scannerOverlay::after { content: ""; position: absolute; width: min(68vw, 280px); height: 2px; background: #ff9bb8; box-shadow: 0 0 12px #ff9bb8; animation: scanline 2.4s ease-in-out infinite alternate; }
+    @keyframes scanline { from { transform: translateY(-120px); } to { transform: translateY(120px); } }
+  }
 </style>
 </head>
 <body>
@@ -91,7 +102,7 @@
   <div class="card" id="authCard">
     <label for="hostCode">Staff Access Code</label>
     <input type="password" id="hostCode" placeholder="Enter host access code" autocomplete="off">
-    <p class="hint">Only event staff can verify entries.</p>
+    <p class="hint" id="authMessage" role="status">Only event staff can verify entries.</p>
     <button class="btn-primary" id="authBtn" style="margin-top:12px">Unlock</button>
   </div>
 
@@ -103,158 +114,43 @@
       <div class="stat"><b id="statInv">0</b>Invalid</div>
     </div>
 
-    <div class="card">
-      <div class="row">
-        <input type="text" id="codeInput" placeholder="WED-XXXX-XXXX-XXXX" autocomplete="off" style="text-transform:uppercase;font-family:monospace;letter-spacing:2px">
-        <button class="btn-primary" id="verifyBtn" style="width:auto;flex-shrink:0">Verify</button>
-      </div>
-      <p class="hint">Or scan a QR code with the camera.</p>
-      <button class="btn-ghost" id="scanBtn" style="width:100%;margin-top:10px">📷 Scan QR Code</button>
-      <div id="scannerWrap">
-        <div id="scannerOverlay">
-          <video id="scannerVideo" playsinline></video>
+    <div class="card verify-card">
+      <div>
+        <div class="intro">
+          <h2>Check in a guest</h2>
+          <p>Scan the QR code on the guest's entry pass, or enter the printed code below.</p>
         </div>
-        <button class="btn-ghost" id="stopScanBtn" style="margin-top:10px">Stop scanning</button>
+        <label for="codeInput">Entry code</label>
+        <div class="row">
+          <input type="text" id="codeInput" placeholder="WED-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="manualHint">
+          <button class="btn-primary" id="verifyBtn" type="button">Verify</button>
+        </div>
+        <p class="hint" id="manualHint">Manual entry is available if a camera cannot be used.</p>
+      </div>
+      <div class="scan-column">
+        <div class="scan-permission">
+          <strong>Camera access</strong><br>
+          Your camera is used only to read the entry QR code. Nothing is recorded or uploaded. Your browser will ask before camera access starts.
+        </div>
+        <button class="btn-ghost" id="scanBtn" type="button" style="width:100%">Scan entry QR code</button>
+        <div id="scannerWrap">
+          <div id="scannerStage">
+            <video id="scannerVideo" playsinline muted aria-label="Live camera preview for scanning the guest QR code"></video>
+            <div id="scannerOverlay" aria-hidden="true"></div>
+            <div id="scanStatus" role="status" aria-live="polite">Center the QR code inside the frame.</div>
+          </div>
+          <div class="scanner-actions">
+            <button class="btn-ghost" id="stopScanBtn" type="button">Stop camera</button>
+          </div>
+        </div>
+        <p class="hint" id="cameraHelp">Use a well-lit area and hold the pass steady inside the frame.</p>
       </div>
     </div>
 
-    <div id="result"></div>
+    <div id="result" role="status" aria-live="assertive"></div>
   </div>
 </div>
 
-<script>
-  var ENDPOINT = "https://script.google.com/macros/s/AKfycbzh-WsChucJUvB7lcID3vjNXSfReumpZJHKNees5I5aQKWVbYzHdyrhdG5CxPiCSjD05Q/exec";
-  var HOST_CODES = ["HOST-2026"]; // baked-in host code check (same as Apps Script)
-  var stats = { valid: 0, duplicate: 0, invalid: 0, expired: 0 };
-
-  function $(id) { return document.getElementById(id); }
-
-  // Auth
-  $("authBtn").addEventListener("click", function () {
-    var code = $("hostCode").value.trim();
-    if (HOST_CODES.indexOf(code) === -1) {
-      alert("Invalid staff access code.");
-      return;
-    }
-    $("authCard").classList.add("hidden");
-    $("verifyUI").classList.remove("hidden");
-    $("codeInput").focus();
-    // Pre-fill code from URL if present (staff tap the guest's verification link)
-    var m = window.location.search.match(/[?&]code=([^&]+)/);
-    if (m) { $("codeInput").value = decodeURIComponent(m[1]); verify(); }
-  });
-  $("hostCode").addEventListener("keydown", function (e) { if (e.key === "Enter") $("authBtn").click(); });
-
-  // Manual verify
-  $("verifyBtn").addEventListener("click", verify);
-  $("codeInput").addEventListener("keydown", function (e) { if (e.key === "Enter") verify(); });
-
-  function verify() {
-    var code = $("codeInput").value.trim().toUpperCase();
-    if (!code) return;
-    showResult({ status: "loading" });
-    fetch(ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "verify", code: code, staff: "staff" })
-    })
-    .then(function (r) { return r.json(); })
-    .then(function (data) { showResult(data); $("codeInput").value = ""; $("codeInput").focus(); })
-    .catch(function (err) { showResult({ status: "error", error: err.message }); });
-  }
-
-  function showResult(data) {
-    var el = $("result");
-    el.className = "";
-    el.style.display = "block";
-    if (data.status === "loading") {
-      el.innerHTML = '<div class="icon">⏳</div><h2>Checking…</h2>';
-      return;
-    }
-    if (data.ok && data.status === "valid") {
-      stats.valid++;
-      el.classList.add("valid");
-      el.innerHTML = '<div class="icon">✅</div><h2>Entry Granted</h2>' +
-        '<div class="name">' + (data.name || "Guest") + '</div>' +
-        '<div class="meta">Attending: ' + (data.attending || "?") + ' · Guests: ' + (data.guests || 0) + '</div>';
-    } else if (data.status === "duplicate") {
-      stats.duplicate++;
-      el.classList.add("duplicate");
-      el.innerHTML = '<div class="icon">⚠️</div><h2>Already Checked In</h2>' +
-        '<div class="name">' + (data.name || "Guest") + '</div>' +
-        '<div class="meta">Guests: ' + (data.guests || 0) + (data.usedAt ? ' · Last entry: ' + new Date(data.usedAt).toLocaleString() : '') + '</div>' +
-        '<p class="err">This code has already been used for entry.</p>';
-    } else if (data.status === "expired") {
-      stats.expired++;
-      el.classList.add("expired");
-      el.innerHTML = '<div class="icon">⌛</div><h2>Code Expired</h2>' +
-        '<div class="name">' + (data.name || "Guest") + '</div>' +
-        '<p class="err">' + (data.error || "This code has expired.") + '</p>';
-    } else if (data.status === "error") {
-      el.classList.add("invalid");
-      el.innerHTML = '<div class="icon">❌</div><h2>Connection Error</h2><p class="err">' + data.error + '</p>';
-    } else {
-      stats.invalid++;
-      el.classList.add("invalid");
-      el.innerHTML = '<div class="icon">🚫</div><h2>Invalid Code</h2>' +
-        '<p class="err">' + (data.error || "Unrecognized verification code.") + '</p>';
-    }
-    $("statValid").textContent = stats.valid;
-    $("statDup").textContent = stats.duplicate;
-    $("statInv").textContent = stats.invalid + stats.expired;
-  }
-
-  // QR scanning via BarcodeDetector API (Chrome/Edge desktop + Android)
-  var scanner = null, rafId = null, scanActive = false;
-  $("scanBtn").addEventListener("click", startScanner);
-  $("stopScanBtn").addEventListener("click", stopScanner);
-
-  function startScanner() {
-    if (typeof BarcodeDetector === "undefined") {
-      alert("Your browser does not support camera QR scanning. Please enter the code manually.");
-      return;
-    }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then(function (stream) {
-      var video = $("scannerVideo");
-      video.srcObject = stream;
-      video.setAttribute("playsinline", true);
-      video.play();
-      $("scannerWrap").style.display = "block";
-      scanner = new BarcodeDetector({ formats: ["qr_code"] });
-      scanActive = true;
-      scanLoop();
-    }).catch(function (err) {
-      alert("Camera access denied: " + err.message);
-    });
-  }
-
-  function scanLoop() {
-    if (!scanActive) return;
-    var video = $("scannerVideo");
-    if (video.readyState === video.HAVE_ENOUGH_DATA) {
-      scanner.detect(video).then(function (codes) {
-        if (codes && codes.length > 0) {
-          var raw = codes[0].rawValue;
-          // If it's a verification link, extract the code param.
-          var m = raw.match(/[?&]code=([^&]+)/);
-          var code = m ? decodeURIComponent(m[1]) : raw;
-          stopScanner();
-          $("codeInput").value = code;
-          verify();
-        }
-      }).catch(function () {});
-    }
-    rafId = requestAnimationFrame(scanLoop);
-  }
-
-  function stopScanner() {
-    scanActive = false;
-    if (rafId) cancelAnimationFrame(rafId);
-    if ($("scannerVideo").srcObject) {
-      $("scannerVideo").srcObject.getTracks().forEach(function (t) { t.stop(); });
-    }
-    $("scannerWrap").style.display = "none";
-  }
-</script>
+<script src="verify.js"></script>
 </body>
 </html>
