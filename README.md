@@ -12,7 +12,10 @@ Google Apps Script Web App.
 | Page | What it is |
 | --- | --- |
 | `index.html` | The invitation — envelope reveal, countdown, story timeline, gallery, venue map, RSVP form (all-in-one). |
-| `photos.html` | The shared album — upload, preview, sort, moderate. Role-based (host / guest). |
+| `photos.html` | The shared album — upload, preview, sort, moderate. Role-based (host / guest). Guests enter with no code. |
+| `gallery.html` | Public, view-only gallery — lists all approved photos with a lightbox; no upload or edit controls. |
+| `print-qr.html` | Printable QR code page — scannable code linking to the photo upload page, with instructions and download buttons. |
+| `verify.html` | Staff entry verification — scan or type a guest's entry code to check them in. |
 | `invitation.html` | Print-ready 5 × 7 in invitation artboard. |
 
 ## Preview locally
@@ -38,14 +41,52 @@ Two storage modes, chosen automatically:
 page cannot grant host powers on its own.
 
 - **Host** — browse everything (including pending), approve / reject, feature,
-  delete, filter by status, approve all, and configure the endpoint, folder,
-  size limit and approval rule.
-- **Guest** — upload, view approved photos, search / sort / filter, like, and
-  open the lightbox. Guests never receive unapproved photos from the server.
+  delete, like, filter by status, approve all, and configure the endpoint,
+  folder, size limit and approval rule. Requires the host access code.
+- **Guest** — **no access code needed.** Upload, view approved photos, search /
+  sort / filter, and open the lightbox. Guests cannot like, edit, delete, or
+  moderate (all blocked server-side). Guests never receive unapproved photos
+  from the server.
 
 **Uploads.** Drag-and-drop, click-to-pick or paste. JPG, PNG, WEBP, GIF and
 HEIC. Live progress bars, size/type validation, per-file retry, and clear
 success / awaiting-approval / error feedback.
+
+## Printable photo-upload QR code
+
+A print-ready QR code lets guests scan with their phone camera and jump
+straight to the mobile-optimised upload page (`photos.html`) — no app to
+install.
+
+| Asset | Format | Use |
+| --- | --- | --- |
+| `qr-upload.svg` | Vector | Scales to any size without losing quality — best for professional print |
+| `qr-upload.png` | Raster (2048 × 2048 px) | High-resolution for digital use or at-home printing |
+| `print-qr.html` | Web page | On-screen preview with instructions + download buttons + print CSS |
+
+**QR specs:** error-correction level M (15% recovery), 4-module quiet zone
+(whitespace) on all sides, burgundy (`#4A0E1F`) on white. The encoded URL is
+the live `photos.html` page.
+
+**To use:**
+1. Open `print-qr.html` (or print directly from the browser — the page has
+   `@media print` rules that maximise the code and hide the toolbar).
+2. Print on white cardstock, or download the SVG/PNG and place it in your
+   printed materials (invitations, signage, table cards).
+3. Guests point their phone camera at the code, tap the link, enter their
+   name, and upload.
+
+**To regenerate** (e.g. if the upload URL changes):
+```bash
+cd /tmp && npm install qrcode
+node -e "
+const QRCode = require('qrcode');
+const URL = 'https://sukysam.github.io/tamarapreye-and-samuel/photos.html';
+QRCode.toString(URL, { type:'svg', margin:4, errorCorrectionLevel:'M', color:{dark:'#4A0E1F',light:'#FFFFFF'} })
+  .then(s => require('fs').writeFileSync('/Users/sam/WeddingIV/qr-upload.svg', s));
+QRCode.toFile('/Users/sam/WeddingIV/qr-upload.png', URL, { width:2048, margin:4, errorCorrectionLevel:'M', color:{dark:'#4A0E1F',light:'#FFFFFF'} });
+"
+```
 
 ## RSVPs
 
@@ -58,7 +99,7 @@ Responses from the invitation form are `POST`ed to the Apps Script endpoint
 | Name | Trimmed, 2–120 characters |
 | Email | Format-validated |
 | Attending | `yes` or `no` |
-| Guests | Integer 1–20; forced to `0` when declining |
+| Guests | Fixed at `1` per invitation (server-enforced); `0` when declining |
 | Note | Trimmed, capped at 1000 characters |
 
 The sheet is created automatically the first time one arrives:
@@ -191,7 +232,7 @@ them (they were created before this feature).
    of `Code.gs` with [`apps-script/Code.gs`](apps-script/Code.gs).
 3. In that file set:
    - `CONFIG.FOLDER` — your Drive folder URL or bare folder ID
-   - `CONFIG.HOST_CODE` and `CONFIG.GUEST_CODES` — your own secrets
+   - `CONFIG.HOST_CODE` — your host access code (guests need no code)
 4. Run any function once to authorise the scopes — Drive (photos) and Sheets
    (RSVPs) — choosing **Advanced → Go to … (unsafe)** on the consent screen.
 5. **Deploy → New deployment → Web app**
@@ -249,9 +290,15 @@ Host Settings on the published site too.
 index.html          invitation (all-in-one)
 styles.css          invitation styles
 script.js           invitation interactions (countdown, RSVP, .ics, petals, push)
-photos.html         shared album
+photos.html         shared album (guest upload + host moderation)
 photos.css          album styles
 photos.js           album logic (auth, upload, moderation, lightbox)
+gallery.html        public view-only gallery
+gallery.js          gallery logic (read-only photo grid + lightbox)
+print-qr.html       printable QR code page for photo uploads
+qr-upload.svg       vector QR code (print-ready)
+qr-upload.png       2048px raster QR code
+verify.html         staff entry verification
 config.local.js     local overrides — git-ignored
 invitation.html     print artboard (5 × 7 in)
 sw.js               service worker (push notifications)
