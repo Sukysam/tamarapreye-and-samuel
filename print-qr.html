@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#4A0E1F" />
+<title>Photo Upload QR — TamaraPreye &amp; Samuel</title>
+<meta name="description" content="Printable QR code for guests to upload wedding photos." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Marcellus&family=Pinyon+Script&display=swap" rel="stylesheet" />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="styles.css" />
+<style>
+  :root {
+    --burgundy: #4A0E1F;
+    --pink-mid: #C86B8A;
+    --pink-soft: #E8A9BC;
+    --ivory: #FFF8F2;
+    --cream: #F3E4E0;
+  }
+  body {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    background: var(--ivory);
+    color: var(--burgundy);
+    margin: 0;
+    padding: 2rem 1rem;
+  }
+  .page {
+    max-width: 640px;
+    margin: 0 auto;
+    text-align: center;
+  }
+  h1 {
+    font-family: 'Pinyon Script', cursive;
+    font-weight: 400;
+    font-size: clamp(2.2rem, 6vw, 3.2rem);
+    color: var(--burgundy);
+    margin: 0 0 .25rem;
+  }
+  .subtitle {
+    font-family: 'Marcellus', serif;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    font-size: .8rem;
+    color: var(--pink-mid);
+    margin: 0 0 2rem;
+  }
+  .qr-frame {
+    background: #fff;
+    border: 2px solid var(--burgundy);
+    border-radius: 16px;
+    padding: 1.5rem;
+    display: inline-block;
+    box-shadow: 0 8px 30px rgba(74,14,31,.15);
+    margin: 1rem 0;
+  }
+  .qr-frame img {
+    display: block;
+    width: min(320px, 80vw);
+    height: auto;
+  }
+  .instructions {
+    background: var(--cream);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    margin: 1.5rem auto;
+    max-width: 480px;
+    text-align: left;
+  }
+  .instructions h3 {
+    font-family: 'Marcellus', serif;
+    font-size: .9rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--burgundy);
+    margin: 0 0 .75rem;
+    text-align: center;
+  }
+  .instructions ol {
+    margin: 0;
+    padding-left: 1.25rem;
+    font-size: 1.05rem;
+    line-height: 1.8;
+  }
+  .instructions li { margin-bottom: .25rem; }
+  .url-note {
+    font-family: 'Marcellus', serif;
+    font-size: .75rem;
+    letter-spacing: .05em;
+    color: var(--pink-mid);
+    margin-top: 1rem;
+    word-break: break-all;
+  }
+  .toolbar {
+    margin: 1.5rem 0;
+    display: flex;
+    gap: .75rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .btn {
+    background: var(--burgundy);
+    color: var(--ivory);
+    border: none;
+    padding: .65rem 1.25rem;
+    border-radius: 8px;
+    font-family: 'Marcellus', serif;
+    font-size: .8rem;
+    letter-spacing: .08em;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn:hover { background: #6a1530; }
+  .btn.ghost {
+    background: transparent;
+    color: var(--burgundy);
+    border: 1px solid var(--burgundy);
+  }
+  .foot {
+    margin-top: 2rem;
+    font-size: .85rem;
+    opacity: .7;
+  }
+
+  /* Print-friendly: hide toolbar, remove background, maximize QR */
+  @media print {
+    body { background: #fff; padding: 0; }
+    .toolbar, .foot { display: none !important; }
+    .page { max-width: none; }
+    .qr-frame { box-shadow: none; break-inside: avoid; }
+    .qr-frame img { width: 90mm; }
+    .instructions { background: none; }
+    @page { margin: 15mm; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <h1>TamaraPreye &amp; Samuel</h1>
+  <p class="subtitle">Share Your Photos &middot; 5 December 2026</p>
+
+  <div class="qr-frame">
+    <img src="qr-upload.svg" alt="QR code to upload wedding photos" />
+  </div>
+
+  <div class="instructions" id="instructions">
+    <h3>How to share your photos</h3>
+    <ol>
+      <li>Open the camera app on your phone</li>
+      <li>Point it at the QR code above</li>
+      <li>Tap the link that appears</li>
+      <li>Enter your name and upload your photos</li>
+    </ol>
+  </div>
+
+  <p class="url-note" id="urlNote">or visit: https://sukysam.github.io/tamarapreye-and-samuel/photos.html</p>
+
+  <div class="toolbar">
+    <button class="btn" onclick="window.print()">Print this page</button>
+    <a class="btn ghost" href="qr-upload.svg" download>Download SVG (vector)</a>
+    <a class="btn ghost" href="qr-upload.png" download>Download PNG (2048px)</a>
+  </div>
+
+  <p class="foot">Tip: print on white cardstock for best scanning results.</p>
+</div>
+
+<script>
+  // The QR target URL — change this if the upload page moves.
+  var UPLOAD_URL = 'https://sukysam.github.io/tamarapreye-and-samuel/photos.html';
+  document.getElementById('urlNote').textContent = 'or visit: ' + UPLOAD_URL;
+</script>
+</body>
+</html>
