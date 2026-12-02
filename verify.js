@@ -16,6 +16,7 @@
   var lastBadPayload = "";
   var lastBadAt = 0;
   var audioContext = null;
+  var activeNotification = null;
   var canvas = document.createElement("canvas");
   var canvasContext = canvas.getContext("2d", { willReadFrequently: true });
   var video = document.getElementById("scannerVideo");
@@ -151,79 +152,161 @@
   }
 
   function showResult(data) {
-    var result = $("result");
-    var title;
-    var icon;
+    var title = "";
     var message = "";
-    result.className = "";
-    result.style.display = "block";
-    result.replaceChildren();
-
+    var type = "info";
+    var duration = 8000;
     if (data.status === "loading") {
-      result.classList.add("duplicate");
-      icon = "…";
       title = "Checking entry";
       message = "Contacting the secure verification service.";
+      type = "info";
+      duration = 15000;
     } else if (data.ok && data.status === "valid") {
       stats.valid++;
-      result.classList.add("valid");
-      icon = "✓";
       title = "Entry granted";
-      appendText(result, "div", "name", data.name || "Guest");
-      appendText(result, "div", "meta", "Attending: " + (data.attending || "Yes") + " · Guests: " + (data.guests || 0));
+      message = (data.name || "Guest") + "\nAttending: " + (data.attending || "Yes") + " · Guests: " + (data.guests || 0);
+      type = "success";
     } else if (data.status === "duplicate") {
       stats.duplicate++;
-      result.classList.add("duplicate");
-      icon = "!";
       title = "Already checked in";
-      appendText(result, "div", "name", data.name || "Guest");
+      message = (data.name || "Guest") + "\nGuests: " + (data.guests || 0);
       if (data.usedAt) {
         var usedDate = new Date(data.usedAt);
         if (!isNaN(usedDate.getTime())) {
-          appendText(result, "div", "meta", "Last entry: " + usedDate.toLocaleString());
+          message += "\nLast entry: " + usedDate.toLocaleString();
         }
       }
-      message = "This entry code has already been used.";
+      message += "\nThis entry code has already been used.";
+      type = "warning";
+      duration = 10000;
     } else if (data.status === "expired") {
       stats.expired++;
-      result.classList.add("expired");
-      icon = "⌛";
       title = "Code expired";
-      if (data.name) appendText(result, "div", "name", data.name);
-      message = data.error || "This entry code has expired.";
+      message = (data.name ? data.name + "\n" : "") + (data.error || "This entry code has expired.");
+      type = "error";
+      duration = 10000;
     } else if (data.status === "error") {
-      result.classList.add("error");
-      icon = "!";
       title = "Connection error";
       message = data.error || "Please try again.";
+      type = "error";
+      duration = 10000;
     } else {
       stats.invalid++;
-      result.classList.add("invalid");
-      icon = "×";
       title = "Invalid code";
       message = data.error || "This code was not recognized.";
+      type = "error";
+      duration = 10000;
     }
 
-    var iconNode = document.createElement("div");
-    iconNode.className = "icon";
-    iconNode.setAttribute("aria-hidden", "true");
-    iconNode.textContent = icon;
-    result.insertBefore(iconNode, result.firstChild);
-    var titleNode = document.createElement("h2");
-    titleNode.textContent = title;
-    result.insertBefore(titleNode, iconNode.nextSibling);
-    if (message) appendText(result, "p", data.status === "loading" ? "meta" : "err", message);
     $("statValid").textContent = stats.valid;
     $("statDup").textContent = stats.duplicate;
     $("statInv").textContent = stats.invalid + stats.expired;
+    showNotification(type, title, message, duration);
   }
 
-  function appendText(parent, tag, className, value) {
-    var node = document.createElement(tag);
-    node.className = className;
-    node.textContent = String(value);
-    parent.appendChild(node);
-    return node;
+  function showNotification(type, title, message, duration) {
+    var host = $("notificationHost");
+    var previousFocus = document.activeElement;
+    if (activeNotification) dismissNotification(activeNotification, true);
+
+    var icons = { success: "✓", error: "×", warning: "!", info: "i" };
+    var toast = document.createElement("section");
+    toast.className = "notification notification-" + type + " is-entering";
+    toast.setAttribute("role", type === "error" ? "alert" : "status");
+    toast.setAttribute("aria-atomic", "true");
+    toast._remaining = duration;
+    toast._dismissed = false;
+    toast._returnFocus = previousFocus;
+    toast.style.setProperty("--notice-duration", duration + "ms");
+
+    var icon = document.createElement("span");
+    icon.className = "notification-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = icons[type] || icons.info;
+
+    var content = document.createElement("div");
+    content.className = "notification-content";
+    var heading = document.createElement("h2");
+    heading.className = "notification-title";
+    heading.textContent = title;
+    var description = document.createElement("p");
+    description.className = "notification-message";
+    description.textContent = message;
+    content.appendChild(heading);
+    content.appendChild(description);
+
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "notification-close";
+    close.setAttribute("aria-label", "Dismiss notification");
+    close.textContent = "×";
+    close.addEventListener("click", function () {
+      var shouldRestoreFocus = document.activeElement === close;
+      dismissNotification(toast, false);
+      if (shouldRestoreFocus && toast._returnFocus && toast._returnFocus.isConnected) {
+        toast._returnFocus.focus();
+      }
+    });
+
+    var progress = document.createElement("div");
+    progress.className = "notification-progress";
+    progress.setAttribute("aria-hidden", "true");
+    toast.appendChild(icon);
+    toast.appendChild(content);
+    toast.appendChild(close);
+    toast.appendChild(progress);
+    host.appendChild(toast);
+    activeNotification = toast;
+
+    toast.addEventListener("mouseenter", function () { pauseNotification(toast); });
+    toast.addEventListener("mouseleave", function () { resumeNotification(toast); });
+    toast.addEventListener("focusin", function () { pauseNotification(toast); });
+    toast.addEventListener("focusout", function (event) {
+      if (!toast.contains(event.relatedTarget)) resumeNotification(toast);
+    });
+    toast.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        dismissNotification(toast, false);
+        if (toast._returnFocus && toast._returnFocus.isConnected) toast._returnFocus.focus();
+      }
+    });
+
+    window.requestAnimationFrame(function () { toast.classList.remove("is-entering"); });
+    resumeNotification(toast);
+  }
+
+  function pauseNotification(toast) {
+    if (toast._dismissed || toast._timer === undefined) return;
+    window.clearTimeout(toast._timer);
+    toast._timer = undefined;
+    toast._remaining = Math.max(0, toast._remaining - (Date.now() - toast._startedAt));
+    toast.classList.add("is-paused");
+  }
+
+  function resumeNotification(toast) {
+    if (toast._dismissed || toast._timer !== undefined || toast._remaining <= 0) return;
+    toast.classList.remove("is-paused");
+    toast._startedAt = Date.now();
+    toast._timer = window.setTimeout(function () {
+      toast._timer = undefined;
+      dismissNotification(toast, false);
+    }, toast._remaining);
+  }
+
+  function dismissNotification(toast, immediate) {
+    if (!toast || !toast.isConnected) return;
+    toast._dismissed = true;
+    if (toast._timer !== undefined) window.clearTimeout(toast._timer);
+    toast._timer = undefined;
+    if (activeNotification === toast) activeNotification = null;
+    if (immediate) {
+      toast.remove();
+      return;
+    }
+    toast.classList.remove("is-entering");
+    toast.classList.add("is-leaving");
+    window.setTimeout(function () { toast.remove(); }, 220);
   }
 
   async function startScanner() {

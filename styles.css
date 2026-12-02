@@ -150,6 +150,11 @@ section{padding:clamp(4.5rem,10vw,8.5rem) 0}
 .shot:hover{transform:translateY(-6px);border-color:rgba(200,107,138,.75)}
 .shot:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
 .shot .ph{position:absolute;inset:0;transition:transform .7s var(--ease)}
+.ph img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.ph-2 img{object-position:center 42%}
+.ph-4 img{object-position:center top}
+.ph-3 img{object-position:center 24%}
+.ph-5 img,.ph-6 img{object-position:center 18%}
 .shot:hover .ph{transform:scale(1.08)}
 .shot-cap{position:absolute;left:0;right:0;bottom:0;padding:1.4rem .9rem .8rem;text-align:left;font-size:.82rem;letter-spacing:.06em;color:var(--ivory);background:linear-gradient(transparent,rgba(49,10,20,.88))}
 .gallery-hint{text-align:center;color:var(--pink-mid);font-size:.72rem;letter-spacing:.22em;text-transform:uppercase;margin-top:1.6rem}
@@ -163,8 +168,9 @@ section{padding:clamp(4.5rem,10vw,8.5rem) 0}
 /* ---------- Lightbox ---------- */
 .lightbox{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(28,6,14,.94);backdrop-filter:blur(6px);padding:1.5rem}
 .lightbox[hidden]{display:none}
-.lb-figure{margin:0;width:min(760px,92vw);animation:fade .5s var(--ease)}
-.lb-figure .ph{display:block;aspect-ratio:4/3;border-radius:12px;border:1px solid rgba(200,107,138,.45)}
+.lb-figure{margin:0;width:min(760px,100%);max-height:90vh;animation:fade .5s var(--ease)}
+.lb-figure .ph{display:grid;place-items:center;max-height:78vh;border:0;background:none}
+.lb-figure .ph img{width:auto;height:auto;max-width:100%;max-height:78vh;object-fit:contain;border-radius:12px;border:1px solid rgba(200,107,138,.45)}
 .lb-figure figcaption{text-align:center;margin-top:1rem;color:var(--pink-soft);font-style:italic;letter-spacing:.05em}
 .lb-close{position:absolute;top:1rem;right:1.2rem;width:48px;height:48px;border-radius:50%;border:1px solid rgba(200,107,138,.5);background:rgba(74,14,31,.72);color:var(--pink);font-size:1.6rem;line-height:1;cursor:pointer}
 .lb-close:focus-visible{outline:2px solid var(--pink)}

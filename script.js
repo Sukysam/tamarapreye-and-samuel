@@ -145,6 +145,13 @@
     lastFocus = shot;
     lbCaption.textContent = shot.dataset.caption || "";
     lbArt.className = "ph " + (art ? art.className.replace("ph ", "") : "");
+    lbArt.replaceChildren();
+    var image = art && art.querySelector("img");
+    if (image) {
+      var enlarged = image.cloneNode();
+      enlarged.removeAttribute("loading");
+      lbArt.appendChild(enlarged);
+    }
     lightbox.hidden = false;
     lbClose.focus();
   }
