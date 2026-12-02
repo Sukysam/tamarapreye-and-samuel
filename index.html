@@ -174,10 +174,11 @@
           </div>
           <div class="field" id="guestsField">
             <label for="guests">Number of Guests (including yourself)</label>
-            <select id="guests" name="guests">
-              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
-              <option value="4">4</option><option value="5">5</option>
-            </select>
+            <div class="guest-fixed" style="display:flex;align-items:center;gap:.5rem;padding:.75rem 1rem;border:1px solid var(--burgundy-line);border-radius:8px;background:var(--panel);font-size:1.1rem;color:var(--ivory)">
+              <span style="font-weight:600">1</span>
+              <span style="opacity:.75;font-size:.9rem">person</span>
+            </div>
+            <p class="hint" style="margin-top:.4rem;font-size:.85rem;opacity:.7">Each invitation is for one person.</p>
           </div>
           <div class="field">
             <label for="note">A Message for the Couple</label>

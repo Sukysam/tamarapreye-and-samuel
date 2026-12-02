@@ -167,7 +167,6 @@
   var nameInput = $("name");
   var emailInput = $("email");
   var noteInput = $("note");
-  var guestsSelect = $("guests");
 
   function setErr(id, msg) {
     var el = $(id);
@@ -259,7 +258,8 @@
       name: name,
       email: email,
       attending: attending.value,
-      guests: attending.value === "yes" ? guestsSelect.value : "0",
+      // Guest count is fixed at 1 per invitation. A decline records 0.
+      guests: attending.value === "yes" ? "1" : "0",
       note: noteInput.value.trim()
     };
 

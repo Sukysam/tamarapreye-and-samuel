@@ -136,10 +136,12 @@ function json(obj) {
 /* ---------------- Auth + folder ---------------- */
 
 function roleFor(code) {
-  if (!code) return null;
+  // Guests do not require an access code — any visitor (even with no code,
+  // or an unrecognised code) is treated as a guest. Only the host code
+  // elevates to the host role. This is enforced for every mutating action
+  // below; guests can only list and upload.
   if (code === CONFIG.HOST_CODE) return "host";
-  if (CONFIG.GUEST_CODES.indexOf(code) !== -1) return "guest";
-  return null;
+  return "guest";
 }
 
 function getFolder() {
@@ -149,14 +151,12 @@ function getFolder() {
 }
 
 function handleAuth(body) {
-  var role = roleFor(body.code);
-  if (!role) return json({ ok: false, error: "That access code isn't recognised." });
-  return json({ ok: true, role: role });
+  // Guests need no code; only the host code elevates privileges.
+  return json({ ok: true, role: roleFor(body.code) });
 }
 
 function handleList(body) {
   var role = roleFor(body.code);
-  if (!role) return json({ ok: false, error: "Invalid access code" });
   return json({ ok: true, role: role, photos: listPhotos(role) });
 }
 
@@ -222,7 +222,6 @@ function toPhoto(f, meta) {
 
 function handleUpload(body) {
   var role = roleFor(body.code);
-  if (!role) return json({ ok: false, error: "Invalid access code" });
   if (!body.dataBase64) return json({ ok: false, error: "No file data received" });
 
   var bytes = Utilities.base64Decode(body.dataBase64);
@@ -281,7 +280,8 @@ function handleDelete(body) {
 }
 
 function handleLike(body) {
-  if (!roleFor(body.code)) return json({ ok: false, error: "Invalid access code" });
+  // Likes modify photo metadata, so they are restricted to hosts.
+  if (roleFor(body.code) !== "host") return json({ ok: false, error: "Host access required" });
   var f = DriveApp.getFileById(body.id);
   var meta = readMeta(f);
   meta.likes = Math.max(0, (meta.likes || 0) + (body.delta === -1 ? -1 : 1));
@@ -621,9 +621,11 @@ function handleRsvp(body) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ ok: false, error: "Please provide a valid email address." });
   if (!attending) return json({ ok: false, error: "Please choose whether you can attend." });
 
+  // Guest count is fixed at 1 per invitation. We deliberately ignore any
+  // value the client sends and enforce it server-side so a malicious caller
+  // cannot persist anything other than 0 (decline) or 1 (accept).
   if (attending === "no") guests = 0;
-  else if (isNaN(guests) || guests < 1) guests = 1;
-  else if (guests > 20) guests = 20;
+  else guests = 1;
 
   var sheet = getRsvpSheet();
   // The timestamp is generated here rather than trusting the browser clock.

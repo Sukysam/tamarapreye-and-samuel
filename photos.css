@@ -83,6 +83,8 @@ main{width:min(1180px,92vw);margin-inline:auto;padding-top:clamp(1.6rem,5vw,3rem
 .btn.ghost{background:transparent;border-color:var(--line);color:var(--pink-soft);box-shadow:none}
 .btn.ghost:hover{background:rgba(200,107,138,.14)}
 .btn.sm{padding:.5rem 1rem;font-size:.72rem}
+.link-btn{background:none;border:none;color:var(--pink-mid);cursor:pointer;font-family:inherit;font-size:.95rem;text-decoration:underline;padding:0}
+.link-btn:hover{color:var(--pink-soft)}
 
 /* ---------- Access gate ---------- */
 .gate-card{

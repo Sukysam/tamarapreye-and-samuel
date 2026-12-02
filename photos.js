@@ -79,7 +79,7 @@
     roleBadge: $("roleBadge"), switchRole: $("switchRole"),
     gateCard: $("gateCard"), gateForm: $("gateForm"), codeInput: $("codeInput"),
     codeToggle: $("codeToggle"), eyeOpen: document.querySelector(".eye-open"), eyeClosed: document.querySelector(".eye-closed"),
-    codeErr: $("codeErr"), nameInput: $("nameInput"),
+    codeErr: $("codeErr"), nameInput: $("nameInput"), hostToggle: $("hostToggle"), hostCodeField: $("hostCodeField"),
     appView: $("appView"), storageNotice: $("storageNotice"),
     dropzone: $("dropzone"), pickBtn: $("pickBtn"), fileInput: $("fileInput"),
     uploads: $("uploads"), grid: $("grid"), empty: $("empty"), resultCount: $("resultCount"),
@@ -244,12 +244,10 @@
         return { role: d.role === "host" ? "host" : "guest", name: name };
       });
     }
-    // local demo mode
-    return new Promise(function (resolve, reject) {
+    // local demo mode — only the host code elevates; everything else is guest
+    return new Promise(function (resolve) {
       setTimeout(function () {
-        if (code === CONFIG.demo.hostCode) resolve({ role: "host", name: name });
-        else if (code === CONFIG.demo.guestCode) resolve({ role: "guest", name: name });
-        else reject(new Error("That access code isn't recognised."));
+        resolve({ role: code === CONFIG.demo.hostCode ? "host" : "guest", name: name });
       }, 250);
     });
   }
@@ -415,14 +413,19 @@
         '<button class="btn ghost sm" data-act="delete" data-id="' + esc(r.id) + '">Delete</button>' +
         "</div>";
     }
+    // Likes are host-only (they modify photo metadata), so the like button
+    // is only shown to hosts. Guests see a read-only album.
+    var likeBtn = host
+      ? '<button class="like' + (liked ? " on" : "") + '" data-act="like" data-id="' + esc(r.id) + '" aria-pressed="' + liked + '" aria-label="Like this photo">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.4-9.5-8.6A5.4 5.4 0 0 1 12 6a5.4 5.4 0 0 1 9.5 6.4C19 16.6 12 21 12 21Z"/></svg>' +
+          "<span>" + (r.likes || 0) + "</span>" +
+        "</button>"
+      : "";
     return '<article class="card' + (r.status === "pending" ? " is-pending" : "") + '" data-id="' + esc(r.id) + '">' +
       '<button class="shot" data-act="open" data-id="' + esc(r.id) + '" aria-label="View ' + esc(r.title) + '">' +
         '<img src="' + esc(url) + '" alt="' + esc(r.title) + '" loading="lazy" />' +
       "</button>" +
-      '<button class="like' + (liked ? " on" : "") + '" data-act="like" data-id="' + esc(r.id) + '" aria-pressed="' + liked + '" aria-label="Like this photo">' +
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.4-9.5-8.6A5.4 5.4 0 0 1 12 6a5.4 5.4 0 0 1 9.5 6.4C19 16.6 12 21 12 21Z"/></svg>' +
-        "<span>" + (r.likes || 0) + "</span>" +
-      "</button>" +
+      likeBtn +
       '<button class="open" data-act="open" data-id="' + esc(r.id) + '" aria-label="Enlarge ' + esc(r.title) + '">' +
         '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7"/></svg>' +
       "</button>" +
@@ -766,11 +769,25 @@
     el.eyeClosed.hidden = !visible;
   });
 
+  // Hosts can reveal the access-code field; guests submit with no code.
+  el.hostToggle.addEventListener("click", function () {
+    var hidden = el.hostCodeField.hidden;
+    el.hostCodeField.hidden = !hidden;
+    el.hostToggle.textContent = hidden ? "Hide host code" : "I\u2019m a host \u2192";
+    if (hidden) { el.codeInput.focus(); el.codeInput.required = true; }
+    else { el.codeInput.required = false; el.codeInput.value = ""; }
+  });
+
   el.gateForm.addEventListener("submit", function (e) {
     e.preventDefault();
-    var code = el.codeInput.value.trim();
     var name = el.nameInput.value.trim();
-    if (!code) { el.codeErr.textContent = "Please enter your access code."; return; }
+    // The host code is optional — if the host code field is visible and
+    // filled, we authenticate as host; otherwise we enter as guest (no code).
+    var code = (!el.hostCodeField.hidden) ? el.codeInput.value.trim() : "";
+    if (!el.hostCodeField.hidden && !code) {
+      el.codeErr.textContent = "Please enter the host access code.";
+      return;
+    }
     el.codeErr.textContent = "";
     var btn = el.gateForm.querySelector("button[type=submit]");
     btn.disabled = true; btn.textContent = "Checking…";
@@ -780,7 +797,7 @@
     }).catch(function (err) {
       el.codeErr.textContent = err.message;
     }).finally(function () {
-      btn.disabled = false; btn.textContent = "Continue";
+      btn.disabled = false; btn.textContent = "Enter as Guest";
     });
   });
 
