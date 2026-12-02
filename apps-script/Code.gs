@@ -51,9 +51,12 @@ var CONFIG = {
   GUEST_CODES: ["GUEST-2026"],
   // Album rules (must match the page's Host Settings if you change them).
   REQUIRE_APPROVAL: false,
-  MAX_FILE_MB: 15,
+  MAX_FILE_MB: 100,
   PUBLIC_IMAGES: true,
-  ALLOWED_TYPES: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif"],
+  ALLOWED_TYPES: [
+    "image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif",
+    "video/mp4", "video/quicktime", "video/webm", "video/ogg", "video/x-matroska"
+  ],
   // RSVP sheet — leave RSVP_SHEET_ID empty to auto-create "Wedding RSVPs".
   RSVP_SHEET_ID: "",
   RSVP_SHEET_NAME: "RSVPs",
@@ -226,7 +229,9 @@ function listPhotos(role) {
   var files = folder.getFiles();
   while (files.hasNext()) {
     var f = files.next();
-    if (String(f.getMimeType()).indexOf("image/") !== 0) continue;
+    var mt = String(f.getMimeType());
+    // Include images and videos; skip everything else.
+    if (mt.indexOf("image/") !== 0 && mt.indexOf("video/") !== 0) continue;
     var meta = readMeta(f);
     if (role !== "host" && meta.status !== "approved") continue; // guests only see approved
     out.push(toPhoto(f, meta));
@@ -263,8 +268,15 @@ function writeMeta(f, meta) {
 }
 
 function toPhoto(f, meta) {
+  var id = f.getId();
+  var mt = String(f.getMimeType());
+  // Images are served resized via the lh3 thumbnail API; videos are served
+  // from the same host without a size parameter so they stream in <video>.
+  var url = (mt.indexOf("video/") === 0)
+    ? "https://lh3.googleusercontent.com/d/" + id
+    : "https://lh3.googleusercontent.com/d/" + id + "=w1200";
   return {
-    id: f.getId(),
+    id: id,
     title: meta.title,
     uploader: meta.uploader,
     role: meta.role,
@@ -273,8 +285,8 @@ function toPhoto(f, meta) {
     likes: meta.likes || 0,
     createdAt: meta.createdAt,
     size: f.getSize(),
-    type: f.getMimeType(),
-    url: "https://lh3.googleusercontent.com/d/" + f.getId() + "=w1200"
+    type: mt,
+    url: url
   };
 }
 
@@ -289,7 +301,7 @@ function handleUpload(body) {
   }
 
   var type = String(body.type || "");
-  var typeOk = /^image\//.test(type) || CONFIG.ALLOWED_TYPES.indexOf(type) !== -1;
+  var typeOk = /^image\//.test(type) || /^video\//.test(type) || CONFIG.ALLOWED_TYPES.indexOf(type) !== -1;
   if (!typeOk) return json({ ok: false, error: "Unsupported file type" });
 
   var name = body.name || ("photo-" + Date.now() + ".jpg");

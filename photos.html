@@ -72,10 +72,10 @@
   <section id="appView" hidden>
     <!-- Upload -->
     <div class="dropzone" id="dropzone">
-      <h3>Add your photos</h3>
-      <p>Drag &amp; drop images here, or choose files. JPG, PNG, WEBP, GIF or HEIC.</p>
-      <button class="btn" type="button" id="pickBtn">Choose Photos</button>
-      <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif" multiple hidden />
+      <h3>Add your photos &amp; videos</h3>
+      <p>Drag &amp; drop here, or choose files. JPG, PNG, WEBP, GIF, HEIC or MP4/MOV (up to 100 MB).</p>
+      <button class="btn" type="button" id="pickBtn">Choose Photos &amp; Videos</button>
+      <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/quicktime,video/webm,video/ogg,video/x-matroska" multiple hidden />
     </div>
     <ul class="uploads" id="uploads" aria-live="polite" aria-relevant="additions text"></ul>
 
@@ -167,6 +167,7 @@
   <button class="lb-nav lb-next" id="lbNext" aria-label="Next photo">&#8250;</button>
   <figure>
     <img id="lbImage" alt="" />
+    <video id="lbVideo" controls playsinline preload="metadata" hidden></video>
     <figcaption id="lbCaption"></figcaption>
   </figure>
 </div>

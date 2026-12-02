@@ -58,13 +58,18 @@
     var empty = $("empty");
     var count = $("resultCount");
     var n = state.photos.length;
-    count.textContent = n ? n + " photo" + (n === 1 ? "" : "s") : "";
+    count.textContent = n ? n + " item" + (n === 1 ? "" : "s") : "";
     empty.hidden = n > 0;
     grid.innerHTML = state.photos.map(function (r, i) {
       var url = r.url;
+      var isVideo = /^video\//.test(r.type || "");
+      var media = isVideo
+        ? '<video src="' + esc(url) + '" muted playsinline preload="metadata"></video>' +
+          '<span class="play-badge" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>'
+        : '<img src="' + esc(url) + '" alt="' + esc(r.title) + '" loading="lazy" />';
       return '<article class="card" data-id="' + esc(r.id) + '">' +
         '<button class="shot" data-idx="' + i + '" aria-label="View ' + esc(r.title) + '">' +
-          '<img src="' + esc(url) + '" alt="' + esc(r.title) + '" loading="lazy" />' +
+          media +
         "</button>" +
         '<div class="cap"><span class="t">' + esc(r.title) + '</span><span class="m">' + esc(r.uploader) + " · " + esc(fmtDate(r.createdAt)) + "</span></div>" +
         "</article>";
@@ -76,14 +81,32 @@
     if (!state.photos.length) return;
     state.index = (idx + state.photos.length) % state.photos.length;
     var r = state.photos[state.index];
-    $("lbImage").src = r.url;
-    $("lbImage").alt = r.title || "";
+    var isVideo = /^video\//.test(r.type || "");
+    var lbImage = $("lbImage");
+    var lbVideo = $("lbVideo");
+    if (isVideo) {
+      lbImage.hidden = true;
+      lbVideo.hidden = false;
+      lbVideo.src = r.url;
+      lbVideo.load();
+    } else {
+      lbVideo.hidden = true;
+      lbVideo.pause();
+      lbVideo.removeAttribute("src");
+      lbImage.hidden = false;
+      lbImage.src = r.url;
+      lbImage.alt = r.title || "";
+    }
     $("lbCaption").innerHTML = esc(r.title) + '<span class="m">' + esc(r.uploader) + " · " + esc(fmtDate(r.createdAt)) + "</span>";
     $("lightbox").hidden = false;
     document.body.style.overflow = "hidden";
   }
   function closeLightbox() {
     $("lightbox").hidden = true;
+    var lbVideo = $("lbVideo");
+    lbVideo.pause();
+    lbVideo.removeAttribute("src");
+    lbVideo.load();
     document.body.style.overflow = "";
   }
 

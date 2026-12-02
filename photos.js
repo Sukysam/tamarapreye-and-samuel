@@ -23,9 +23,12 @@
     // Optional public Drive folder link (shown to hosts as a shortcut).
     driveFolderUrl: "",
     // Album rules (also editable from Host Settings).
-    maxFileSizeMB: 15,
+    maxFileSizeMB: 100,
     requireApproval: false,
-    allowedTypes: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif"],
+    allowedTypes: [
+      "image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif",
+      "video/mp4", "video/quicktime", "video/webm", "video/ogg", "video/x-matroska"
+    ],
     // Local demo mode only — real roles come from the endpoint.
     demo: { hostCode: "CHANGE-ME-HOST", guestCode: "CHANGE-ME-GUEST" }
   };
@@ -90,7 +93,7 @@
     endpointDot: $("endpointDot"), endpointState: $("endpointState"),
     saveEndpoint: $("saveEndpoint"), testEndpoint: $("testEndpoint"), driveFolderLink: $("driveFolderLink"),
     maxSizeInput: $("maxSizeInput"), requireApproval: $("requireApproval"), saveSettings: $("saveSettings"),
-    lightbox: $("lightbox"), lbImage: $("lbImage"), lbCaption: $("lbCaption"),
+    lightbox: $("lightbox"), lbImage: $("lbImage"), lbVideo: $("lbVideo"), lbCaption: $("lbCaption"),
     lbClose: $("lbClose"), lbPrev: $("lbPrev"), lbNext: $("lbNext"),
     toasts: $("toasts")
   };
@@ -117,7 +120,7 @@
       return "Can't access the Drive folder. The host should check that the folder exists and the deploying account has permission.";
     }
     if (/exceeds/i.test(s) && /MB/i.test(s)) return s; // size limit — keep as-is
-    if (/Unsupported file type/i.test(s)) return "This file type isn't allowed. Use JPG, PNG, WEBP, GIF or HEIC.";
+    if (/Unsupported file type/i.test(s)) return "This file type isn't allowed. Use JPG, PNG, WEBP, GIF, HEIC or MP4/MOV videos.";
     return s;
   }
 
@@ -410,11 +413,12 @@
 
     el.grid.innerHTML = state.visible.map(cardHTML).join("");
     el.empty.hidden = state.visible.length > 0;
-    el.resultCount.textContent = state.visible.length + (state.visible.length === 1 ? " photo" : " photos");
+    el.resultCount.textContent = state.visible.length + (state.visible.length === 1 ? " item" : " items");
   }
 
   function cardHTML(r) {
     var url = displayUrl(r);
+    var isVideo = /^video\//.test(r.type || "");
     var liked = !!state.likes[r.id];
     var host = state.role === "host";
     var tag = "";
@@ -436,9 +440,13 @@
           "<span>" + (r.likes || 0) + "</span>" +
         "</button>"
       : "";
+    var media = isVideo
+      ? '<video src="' + esc(url) + '" muted playsinline preload="metadata"></video>' +
+        '<span class="play-badge" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>'
+      : '<img src="' + esc(url) + '" alt="' + esc(r.title) + '" loading="lazy" />';
     return '<article class="card' + (r.status === "pending" ? " is-pending" : "") + '" data-id="' + esc(r.id) + '">' +
       '<button class="shot" data-act="open" data-id="' + esc(r.id) + '" aria-label="View ' + esc(r.title) + '">' +
-        '<img src="' + esc(url) + '" alt="' + esc(r.title) + '" loading="lazy" />' +
+        media +
       "</button>" +
       likeBtn +
       '<button class="open" data-act="open" data-id="' + esc(r.id) + '" aria-label="Enlarge ' + esc(r.title) + '">' +
@@ -454,7 +462,7 @@
      ============================================================ */
   function validate(file) {
     var type = (file.type || "").toLowerCase();
-    var okType = CONFIG.allowedTypes.indexOf(type) !== -1 || /^image\//.test(type);
+    var okType = CONFIG.allowedTypes.indexOf(type) !== -1 || /^image\//.test(type) || /^video\//.test(type);
     if (!okType) return "Unsupported file type.";
     if (file.size > CONFIG.maxFileSizeMB * 1048576) return "Larger than " + CONFIG.maxFileSizeMB + " MB.";
     return null;
@@ -467,8 +475,11 @@
       var row = document.createElement("li");
       row.className = "upload-row";
       row.id = rowId;
+      var isVid = file.type.indexOf("video/") === 0;
       row.innerHTML =
-        '<img class="thumb" alt="" src="' + (file.type.indexOf("image/") === 0 ? URL.createObjectURL(file) : "") + '" />' +
+        (isVid
+          ? '<video class="thumb" src="' + URL.createObjectURL(file) + '" muted playsinline></video>'
+          : '<img class="thumb" alt="" src="' + URL.createObjectURL(file) + '" />') +
         '<div class="meta"><span class="nm">' + esc(file.name) + '</span>' +
         '<span class="st">' + esc(fmtSize(file.size)) + "</span>" +
         '<div class="bar"><i></i></div></div>' +
@@ -674,8 +685,21 @@
   function paintBox() {
     var r = state.visible[lbIndex];
     if (!r) return;
-    el.lbImage.src = displayUrl(r);
-    el.lbImage.alt = r.title;
+    var url = displayUrl(r);
+    var isVideo = /^video\//.test(r.type || "");
+    if (isVideo) {
+      el.lbImage.hidden = true;
+      el.lbVideo.hidden = false;
+      el.lbVideo.src = url;
+      el.lbVideo.load();
+    } else {
+      el.lbVideo.hidden = true;
+      el.lbVideo.pause();
+      el.lbVideo.removeAttribute("src");
+      el.lbImage.hidden = false;
+      el.lbImage.src = url;
+      el.lbImage.alt = r.title;
+    }
     el.lbCaption.innerHTML = esc(r.title) + '<span class="m">' + esc(r.uploader) + " · " + esc(fmtDate(r.createdAt)) + " · " + esc(fmtSize(r.size)) + "</span>";
     var many = state.visible.length > 1;
     el.lbPrev.hidden = !many;
@@ -689,6 +713,9 @@
   function closeBox() {
     el.lightbox.hidden = true;
     el.lbImage.src = "";
+    el.lbVideo.pause();
+    el.lbVideo.removeAttribute("src");
+    el.lbVideo.load();
     if (lastFocus) lastFocus.focus();
   }
   el.lbClose.addEventListener("click", closeBox);
