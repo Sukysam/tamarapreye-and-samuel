@@ -796,6 +796,15 @@ function hashCode(code) {
  * Returns { code, hash }. The caller stores the hash and sends the
  * plaintext code to the guest (never persisted).
  */
+/**
+ * Generate a single random character from CODE_ALPHABET.
+ * Uses Math.random() — Utilities.getRandomBytes is not available in all
+ * Apps Script runtimes, so we avoid it.
+ */
+function randomCodeChar() {
+  return CODE_ALPHABET.charAt(Math.floor(Math.random() * CODE_ALPHABET.length));
+}
+
 function generateVerificationCode(sheet) {
   var existingHashes = {};
   if (sheet && sheet.getLastRow() > 1) {
@@ -806,9 +815,8 @@ function generateVerificationCode(sheet) {
   }
   for (var attempt = 0; attempt < 10; attempt++) {
     var code = "";
-    var rnd = Utilities.getRandomBytes(CODE_LENGTH);
     for (var j = 0; j < CODE_LENGTH; j++) {
-      code += CODE_ALPHABET.charAt((rnd[j] + 256) % 256 % CODE_ALPHABET.length);
+      code += randomCodeChar();
     }
     var formatted = "WED-" + code.match(/.{1,4}/g).join("-");
     var hash = hashCode(formatted);
