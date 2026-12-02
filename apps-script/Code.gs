@@ -44,11 +44,11 @@
  */
 
 var CONFIG = {
-  // Paste your Drive folder URL (or bare folder ID) here.
-  FOLDER: "PASTE_GOOGLE_DRIVE_FOLDER_URL_OR_ID",
-  // Access codes — set your own before deploying.
-  HOST_CODE: "CHANGE-ME-HOST-CODE",
-  GUEST_CODES: ["CHANGE-ME-GUEST-CODE"],
+  // Your Google Drive folder for wedding photos.
+  FOLDER: "1zszhG9M00kF3CGC6U5E-U4ljsBkTwM0X",
+  // Access codes — host code elevates privileges; guests need no code.
+  HOST_CODE: "HOST-2026",
+  GUEST_CODES: ["GUEST-2026"],
   // Album rules (must match the page's Host Settings if you change them).
   REQUIRE_APPROVAL: false,
   MAX_FILE_MB: 15,
