@@ -152,7 +152,7 @@ section{padding:clamp(4.5rem,10vw,8.5rem) 0}
 .shot .ph{position:absolute;inset:0;transition:transform .7s var(--ease)}
 .ph img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 .ph-2 img{object-position:center 42%}
-.ph-4 img{object-position:center top}
+.ph-4 img{object-position:center 44%}
 .ph-3 img{object-position:center 24%}
 .ph-5 img,.ph-6 img{object-position:center 18%}
 .shot:hover .ph{transform:scale(1.08)}
